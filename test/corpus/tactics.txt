@@ -11,7 +11,7 @@ example : Nat := by exact 0
     (example
       type: (identifier)
       body: (by
-        inline: (app
+        stmt: (app
           fn: (identifier)
           arg: (num_lit))))))
 
@@ -116,9 +116,8 @@ def main := do return 0
     (def
       name: (identifier)
       body: (do_block
-        inline: (app
-          fn: (identifier)
-          arg: (num_lit))))))
+        stmt: (return
+          (num_lit))))))
 
 ==============
 Show tactic bare
@@ -133,9 +132,9 @@ example : True := by show True; trivial
     (example
       type: (true_const)
       body: (by
-        inline: (show
+        stmt: (show
           type: (true_const))
-        inline: (identifier)))))
+        stmt: (identifier)))))
 
 ==============
 Simp star
@@ -150,7 +149,7 @@ example : True := by simp [*, foo]
     (example
       type: (true_const)
       body: (by
-        inline: (app
+        stmt: (app
           fn: (identifier)
           arg: (list_lit
             (star)

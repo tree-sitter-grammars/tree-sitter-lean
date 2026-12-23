@@ -147,8 +147,10 @@ Right-associative pow
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (binary_op
         lhs: (identifier)
+        op: (operator)
         rhs: (identifier)))))
 
 ==============
@@ -177,6 +179,7 @@ Comparison
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -191,6 +194,7 @@ Membership
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -496,7 +500,7 @@ By term
 (module
   (check
     term: (by
-      inline: (sorry))))
+      stmt: (sorry))))
 
 ==============
 Sorry
@@ -521,9 +525,11 @@ Indexed union with membership binder
 (module
   (check
     term: (big_op_binder
+      (operator)
       (binders
         (identifier))
-      (identifier)
+      rel: (operator)
+      bound: (identifier)
       body: (app
         fn: (identifier)
         arg: (identifier)))))
@@ -539,9 +545,10 @@ Almost-everywhere quantifier with measure
 (module
   (check
     term: (big_op_binder
+      (operator)
       (binders
         (identifier))
-      (identifier)
+      bound: (identifier)
       body: (app
         fn: (identifier)
         arg: (identifier)))))
@@ -557,9 +564,10 @@ Integral with range and measure
 (module
   (check
     term: (big_op_binder
+      (operator)
       (binders
         (identifier))
-      (identifier)
+      bound: (identifier)
       body: (binary_op
         lhs: (app
           fn: (identifier)
@@ -578,6 +586,7 @@ Iso composition operator
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -592,6 +601,7 @@ Whiskering and relation operators
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -606,6 +616,7 @@ Entailment operator
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -667,7 +678,8 @@ Positive-part postfix operator
 (module
   (check
     term: (postfix_op
-      term: (identifier))))
+      term: (identifier)
+      op: (operator))))
 
 ==============
 Symmetric difference operator
@@ -681,4 +693,5 @@ Symmetric difference operator
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
