@@ -7,8 +7,9 @@ Decimal natural
 ---
 
 (module
-  (check
-    term: (num_lit)))
+  (hash_command
+    name: (identifier)
+    argument: (number)))
 
 ==============
 Hex literal
@@ -19,8 +20,9 @@ Hex literal
 ---
 
 (module
-  (check
-    term: (num_lit)))
+  (hash_command
+    name: (identifier)
+    argument: (number)))
 
 ==============
 Octal literal
@@ -31,8 +33,9 @@ Octal literal
 ---
 
 (module
-  (check
-    term: (num_lit)))
+  (hash_command
+    name: (identifier)
+    argument: (number)))
 
 ==============
 Binary literal
@@ -43,8 +46,9 @@ Binary literal
 ---
 
 (module
-  (check
-    term: (num_lit)))
+  (hash_command
+    name: (identifier)
+    argument: (number)))
 
 ==============
 Float literal
@@ -55,8 +59,9 @@ Float literal
 ---
 
 (module
-  (check
-    term: (scientific_lit)))
+  (hash_command
+    name: (identifier)
+    argument: (float)))
 
 ==============
 Float with exponent
@@ -67,8 +72,9 @@ Float with exponent
 ---
 
 (module
-  (check
-    term: (scientific_lit)))
+  (hash_command
+    name: (identifier)
+    argument: (float)))
 
 ==============
 Char literal
@@ -79,8 +85,9 @@ Char literal
 ---
 
 (module
-  (check
-    term: (char_lit)))
+  (hash_command
+    name: (identifier)
+    argument: (char)))
 
 ==============
 Char escape
@@ -91,8 +98,9 @@ Char escape
 ---
 
 (module
-  (check
-    term: (char_lit
+  (hash_command
+    name: (identifier)
+    argument: (char
       (escape_sequence))))
 
 ==============
@@ -104,8 +112,9 @@ String literal
 ---
 
 (module
-  (check
-    term: (str_lit)))
+  (hash_command
+    name: (identifier)
+    argument: (string)))
 
 ==============
 String with escapes
@@ -116,8 +125,9 @@ String with escapes
 ---
 
 (module
-  (check
-    term: (str_lit
+  (hash_command
+    name: (identifier)
+    argument: (string
       (escape_sequence)
       (escape_sequence))))
 
@@ -131,8 +141,9 @@ String gap
 ---
 
 (module
-  (check
-    term: (str_lit
+  (hash_command
+    name: (identifier)
+    argument: (string
       (escape_sequence))))
 
 ==============
@@ -144,8 +155,9 @@ Raw string
 ---
 
 (module
-  (check
-    term: (raw_string)))
+  (hash_command
+    name: (identifier)
+    argument: (raw_string)))
 
 ==============
 Raw string with hashes
@@ -156,8 +168,9 @@ Raw string with hashes
 ---
 
 (module
-  (check
-    term: (raw_string)))
+  (hash_command
+    name: (identifier)
+    argument: (raw_string)))
 
 ==============
 Raw string with double hashes
@@ -168,8 +181,9 @@ Raw string with double hashes
 ---
 
 (module
-  (check
-    term: (raw_string)))
+  (hash_command
+    name: (identifier)
+    argument: (raw_string)))
 
 ==============
 Interpolated string
@@ -180,8 +194,9 @@ Interpolated string
 ---
 
 (module
-  (check
-    term: (interpolated_str
+  (hash_command
+    name: (identifier)
+    argument: (interpolated_string
       (interpolation
         (identifier))
       (interpolation
@@ -196,8 +211,9 @@ Message interpolation
 ---
 
 (module
-  (check
-    term: (interpolated_str
+  (hash_command
+    name: (identifier)
+    argument: (interpolated_string
       (interpolation
         (identifier)))))
 
@@ -210,9 +226,10 @@ Name literal
 ---
 
 (module
-  (check
-    term: (name_lit
-      name: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (name_literal
+      (identifier))))
 
 ==============
 Greek identifier
@@ -223,8 +240,9 @@ Greek identifier
 ---
 
 (module
-  (check
-    term: (identifier)))
+  (hash_command
+    name: (identifier)
+    argument: (identifier)))
 
 ==============
 Mixed Greek identifier
@@ -235,8 +253,9 @@ Mixed Greek identifier
 ---
 
 (module
-  (check
-    term: (identifier)))
+  (hash_command
+    name: (identifier)
+    argument: (identifier)))
 
 ==============
 French quoted identifier
@@ -247,8 +266,9 @@ French quoted identifier
 ---
 
 (module
-  (check
-    term: (identifier)))
+  (hash_command
+    name: (identifier)
+    argument: (identifier)))
 
 ==============
 Dotted French quote
@@ -259,8 +279,9 @@ Dotted French quote
 ---
 
 (module
-  (check
-    term: (identifier)))
+  (hash_command
+    name: (identifier)
+    argument: (identifier)))
 
 ==============
 Subscripted identifier
@@ -271,5 +292,6 @@ Subscripted identifier
 ---
 
 (module
-  (check
-    term: (identifier)))
+  (hash_command
+    name: (identifier)
+    argument: (identifier)))

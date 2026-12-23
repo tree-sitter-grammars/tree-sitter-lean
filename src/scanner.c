@@ -31,13 +31,17 @@
 
 /* In the order of `externals` in the grammar. */
 enum TokenType {
-  SCANNED_IDENT, BLOCK_COMMENT, DOC_COMMENT, MODULE_DOC_COMMENT, RAW_STRING_LITERAL,
+  SCANNED_IDENT, BLOCK_COMMENT, DOC_COMMENT, MODULE_DOC_COMMENT, RAW_STRING_LITERAL, NAME_ANTIQUOT,
   LPAREN, LBRACKET, LBRACE, LBRACES, LSTRICT, LANGLE, LGUILLEMET, LQUOTIENT,
-  LFLOOR, LCEIL, LLIE, LINNER, LNORM,
+  LFLOOR, LCEIL, LLIE, LINNER, LCORNER, LNORM,
   IMMEDIATE_LPAREN, IMMEDIATE_LBRACKET,
+  TRIPLE_OPEN, NEG_SUCC_OPEN, NEG_SUCC_CLOSE, QUOTED_LPAREN, BINDER_LPAREN, BINDER_LBRACKET, BINDER_LBRACE, CONFIG_LPAREN,
+  FIELDS_LBRACE, UPDATE_LBRACE,
   CLOSE,
-  INDENT, DEDENT, NEWLINE, BLOCK_START, FIELDS_START, BRACE_START, COMMAND_START, END_OF_FILE,
-  IN_PAREN, IN_BRACKET, IN_BRACE, HEAD_START, HEAD_END, COMMAND_EXPECTED,
+  INDENT, ITEMS_START, DEDENT, NEWLINE, BLOCK_START, CALC_START, FIELDS_START, COMMAND_START, END_OF_FILE,
+  IN_PAREN, IN_BRACKET, IN_BRACE, HEAD_START, HEAD_END, IF_START, IF_LET_START, TRY_START, LOOP_START, LET_SEMICOLON, LET_START, SIGNATURE_START, VALUE_START,
+  ALTERNATIVES_START, ALTERNATIVES_END, REC, NAME_START, PATTERN_START, NO_ARROW, BINDERS_START, BINDERS_END, MORE_BINDERS, ANTIQUOT_KIND, OP_LBRACKET, OP_LLIE, DO_LBRACE, INACCESSIBLE_OPEN, ARGUMENT_EXPECTED, BLOCK_NUMBER, TACTIC_NAME, MESSAGE_EXPECTED, MESSAGE_START, PATTERN_BAR, COMMAND_EXPECTED,
+  ELSE, ELSE_IF, LOOP_DO, ELSE_BAR, DOT, INTERPOLATION_QUOTE, PERCENT, TERM_TACTIC, INDUCTION_TACTIC, BLOCK_TACTIC,
   UNCLOSED, MISSING_CLOSE, ABANDONED_ITEM, ABANDONED_COMMAND, NEVER, ERROR_SENTINEL,
 };
 
@@ -91,6 +95,7 @@ struct Scanner {
   uint16_t item;
 };
 #define RETRIED UINT16_MAX /* in `item`, see `scan_recovery` */
+#define NO_RECOVERY (UINT16_MAX - 1) /* in `item`: inside a string or a quotation, where a line break does not mean anything */
 
 static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
 static inline void skip(TSLexer *lexer)    { lexer->advance(lexer, true); }
@@ -199,6 +204,22 @@ static bool scan_comment(TSLexer *lexer, const bool *valid_symbols) {
   return true;
 }
 
+/*
+ * A comment at the start of a line doesn't tell what the line is, since it can
+ * be followed by something that goes on with the last item, like `else`. So if
+ * it is alone on its line, read it before any layout tokens.
+ */
+static bool scan_comment_line(TSLexer *lexer) {
+  advance(lexer);
+  if (lexer->lookahead != '-') return false;
+  advance(lexer);
+  if (lexer->lookahead == '-' || lexer->lookahead == '!' || !scan_block_comment_body(lexer)) return false;
+  if (lexer->lookahead != '\n' && lexer->lookahead != '\r') return false;
+  lexer->mark_end(lexer);
+  lexer->result_symbol = BLOCK_COMMENT;
+  return true;
+}
+
 /* ---------- raw strings -------------------------------------------------- */
 
 /*
@@ -248,40 +269,65 @@ static bool scan_word(TSLexer *lexer, char word[32]) {
   return ascii;
 }
 
-/*
- * After `set`: does a `:=` follow outside of brackets? It has to be on the
- * same line unless there is a type, which can take several lines.
- */
-static bool at_binding(TSLexer *lexer) {
-  int depth = 0;
-  bool type = false;
-  for (int n = 0; n < 1000 && !lexer->eof(lexer); n++) {
-    int32_t c = lexer->lookahead;
-    advance(lexer);
-    if (c == '(' || c == '{' || c == '[' || c == 0x27e8) depth++;
-    else if (c == ')' || c == '}' || c == ']' || c == 0x27e9) { if (--depth < 0) return false; }
-    else if (depth > 0) continue;
-    else if (c == ':') { if (lexer->lookahead == '=') return true; type = true; }
-    else if (c == ';' || (c == '\n' && !type)) return false;
-  }
+/* ---------- commands ----------------------------------------------------- */
+
+static bool is_one_of(const char *w, const char *const *words) {
+  for (; *words; words++) if (!strcmp(w, *words)) return true;
   return false;
 }
 
-/* ---------- commands ----------------------------------------------------- */
+/* (There is no `strchr` in Wasm parsers.) */
+static bool has_underscore(const char *w) { return memchr(w, '_', strlen(w)); }
+
+static bool is_fixpoint_word(const char *w) {
+  static const char *const words[] = {"partial_fixpoint", "coinductive_fixpoint", "inductive_fixpoint", NULL};
+  return is_one_of(w, words);
+}
 
 static bool is_command_word(const char *w) {
   static const char *const words[] = {
-    "abbrev", "add_decl_doc", "alias", "assert_not_exists", "assert_not_imported", "attribute", "axiom",
-    "builtin_initialize", "class", "coinductive", "constant", "declare_syntax_cat", "def", "elab", "elab_rules",
-    "end", "example", "export", "include", "inductive", "infix", "infixl", "infixr", "initialize",
-    "initialize_simps_projections", "instance", "lemma", "library_note", "local", "macro", "macro_rules",
+    "abbrev", "alias", "attribute", "axiom", "builtin_dsimproc", "builtin_initialize", "builtin_simproc", "class", "coinductive",
+    "configuration", "constant", "def", "dsimproc", "elab", "elab_rules", "end", "example", "export", "include", "inductive",
+    "infix", "infixl", "infixr", "initialize", "instance", "lemma", "library_note", "local", "macro", "macro_rules",
     "meta", "mutual", "namespace", "noncomputable", "nonrec", "notation", "notation3", "omit", "opaque", "open",
-    "partial", "postfix", "prefix", "private", "protected", "public", "register_builtin_option",
-    "register_option", "scoped", "section", "set_option", "structure", "syntax", "theorem", "unif_hint",
-    "universe", "universes", "unsafe", "variable", "grind_pattern", "assert_exists", "check_assertions",
-    "register_error_explanation", "recommended_spelling", "to_dual_insert_cast", "to_dual_insert_cast_fun", NULL};
-  for (int i = 0; words[i]; i++) if (!strcmp(w, words[i])) return true;
-  return false;
+    "partial", "postfix", "prefix", "private", "protected", "public", "run_cmd", "scoped", "seal", "section", "set_option",
+    "simproc", "structure", "syntax", "theorem", "unif_hint", "universe", "universes", "unsafe", "unseal", "variable",
+    "grind_pattern", "declare_syntax_cat", "add_decl_doc", NULL};
+  return is_one_of(w, words);
+}
+
+/* Tactics whose arguments are whole terms, separated by commas, or a name and a term, like in `cases h : x` */
+static bool is_term_tactic(const char *w) {
+  static const char *const words[] = {
+    "absurd", "apply", "apply_fun", "apply_mod_cast", "by_cases", "by_cases!", "by_contra", "by_contra!", "cases", "cases'",
+    "change", "congrm", "contrapose", "contrapose!", "convert", "convert!", "convert_to", "eapply", "exact", "exact_mod_cast", "exacts",
+    "exists", "existsi", "fapply", "guard_expr", "guard_hyp", "fun_cases", "fun_induction", "generalize", "induction", "induction'", "injection", "interval_cases",
+    "linear_combination", "linear_combination2", "nomatch", "pattern", "rcases", "refine", "refine'", "refine_lift", "refine_lift'", "rename",
+    "rsuffices", "specialize", "trans", "transitivity", "use", "use!", "wlog", "wlog!", NULL};
+  return is_one_of(w, words);
+}
+
+/* Those that can have several arguments, separated by commas */
+static bool is_list_tactic(const char *w) {
+  static const char *const words[] = {
+    "exacts", "exists", "existsi", "generalize", "induction", "use", "use!", NULL};
+  return is_one_of(w, words);
+}
+
+/* Those with an argument like `h : x` */
+static bool is_name_tactic(const char *w) {
+  static const char *const words[] = {
+    "by_cases", "by_cases!", "by_contra", "by_contra!", "cases", "cases'", "fun_cases", "fun_induction", "guard_hyp", "induction'", "rcases", "wlog", "wlog!", NULL};
+  return is_one_of(w, words);
+}
+
+/* Tactics whose argument is a sequence of tactics */
+static bool is_block_tactic(const char *w) {
+  static const char *const words[] = {
+    "all_goals", "any_goals", "classical", "fail_if_success", "first", "focus", "iterate", "repeat", "repeat'", "repeat1", "repeat1'",
+    "decreasing_with", "show_term", "solve", "stop", "success_if_fail", "try", "unhygienic", "with_implicit", "with_reducible",
+    "with_reducible_and_instances", "with_unfolding_all", "with_unfolding_none", NULL};
+  return is_one_of(w, words);
 }
 
 /* ---------- open blocks and brackets ------------------------------------- */
@@ -291,18 +337,47 @@ static bool is_command_word(const char *w) {
  * accepts the same tokens after every term, so only the scanner knows what can
  * end or separate something.
  */
-#define COMMA_FLAG     0x8000 /* a block that a `,` doesn't end: a list of fields, or one that starts on a new line */
+#define COMMA_FLAG     0x8000 /* a list of fields, which a `,` doesn't end */
 #define BRACKET_FLAG   0x4000 /* a bracket; the lower bits are its kind */
 #define ABANDONED_FLAG 0x2000 /* a block whose current item has been abandoned */
-#define MAX_COLUMN     0x1fff
+#define INLINE_FLAG    0x1000 /* a block that starts after something else on its line */
+#define CALC_FLAG      0x0800 /* the first step of a `calc` that starts on the same line */
+#define TERM_FLAG      0x0400 /* a term on a line of its own, so a `:=` that isn't in a `let` ends it */
+#define ITEMS_FLAG     0x0200 /* fields or declarations */
+#define FIELDS_FLAGS   (COMMA_FLAG | ITEMS_FLAG | CALC_FLAG)
+#define BRACED_FLAGS   (TERM_FLAG | ITEMS_FLAG) /* a block that ends after the brackets in it, like in `do { x; y }` */
+#define MAX_COLUMN     0x01ff
+/* Marks with a column */
+#define LET_FLAG       0x2000 /* a `let` in a term */
+#define DONE_FLAG      0x1000 /* a `let` whose `;` has been read; what follows can still be on a line in its column */
+#define ALTERNATIVES_FLAG 0x8000 /* the first `|` of a list of alternatives; one that is further left belongs to something else */
 
 enum Kind {
   K_PAREN = 1, K_BRACKET, K_BRACE, K_BRACES, K_ANGLE, K_GUILLEMET, K_QUOTIENT, K_FLOOR, K_CEIL, K_LIE, K_INNER,
-  K_STRICT, K_NORM,
-  K_HEAD, /* not a bracket, but the head of a quantifier or `match`: a `,` in it doesn't end a block */
+  K_CORNER, K_STRICT, K_NORM,
+  K_NEG_SUCC,
+  K_QUOTATION, /* the parenthesis of a quotation with commands in column 0 */
+  /* These aren't brackets, but tell what may follow in the current item. */
+  K_HEAD,         /* the head of a quantifier or `match`: a `,` in it doesn't end a block */
+  K_IF,           /* an `else` */
+  K_TRY,          /* a `catch` or `finally` */
+  K_LOOP,         /* a `do` that isn't an argument */
+
+  K_PATTERN,      /* a `|` that is followed by what to do if a pattern doesn't match */
+  K_LIST,         /* a `,` */
+  K_TERMS,        /* the same, but the terms can't have names */
+  K_NAME,         /* a `:` */
+  K_SIGNATURE,    /* the `:=` of a declaration */
+  K_REC,          /* `let rec`, which can have a `termination_by` */
+  K_BINDERS,      /* binders that can be patterns */
+  K_MESSAGE,      /* a string with `{…}` */
 };
 
 static inline bool is_block(uint16_t e) { return !(e & BRACKET_FLAG); }
+static inline bool is_let(uint16_t e) { return (e & BRACKET_FLAG) && (e & LET_FLAG); }
+static inline bool is_done(uint16_t e) { return is_let(e) && (e & DONE_FLAG); }
+static inline bool is_alternatives(uint16_t e) { return (e & BRACKET_FLAG) && (e & ALTERNATIVES_FLAG); }
+static inline bool is_mark(uint16_t e) { return (e & BRACKET_FLAG) && (e & ~BRACKET_FLAG) >= K_HEAD; }
 static inline uint16_t column_of(uint16_t e) { return e & MAX_COLUMN; }
 static inline uint16_t bracket(enum Kind k) { return BRACKET_FLAG | k; }
 static inline void push_block(struct Scanner *s, uint32_t column, uint16_t flags) {
@@ -321,6 +396,7 @@ static enum Kind closer_kind(int32_t c) {
     case 0x2309: return K_CEIL;
     case 0x2046: return K_LIE;
     case 0x27eb: return K_INNER;
+    case 0x231d: return K_CORNER;
     case 0x2984: return K_STRICT;
     default: return 0;
   }
@@ -328,13 +404,37 @@ static enum Kind closer_kind(int32_t c) {
 
 /* Lean closes `{{` with `}}`. */
 static bool matches(uint16_t e, enum Kind k) {
-  return e == bracket(k) || (k == K_BRACE && e == bracket(K_BRACES));
+  return e == bracket(k) || (k == K_BRACE && e == bracket(K_BRACES)) || (k == K_PAREN && e == bracket(K_QUOTATION));
 }
 
 /* The index of the innermost open bracket of this kind, or 0. */
 static uint32_t find_open(struct Scanner *s, enum Kind k) {
   for (uint32_t i = s->open.size - 1; i > 0; i--) if (matches(*array_get(&s->open, i), k)) return i;
   return 0;
+}
+
+/* The index of the innermost mark of this kind that isn't outside of a bracket, or 0. */
+static uint32_t find_mark(struct Scanner *s, enum Kind k) {
+  for (uint32_t i = s->open.size - 1; i > 0; i--) {
+    uint16_t e = *array_get(&s->open, i);
+    if (e == bracket(k)) return i;
+    if (!is_block(e) && !is_mark(e)) return 0;
+  }
+  return 0;
+}
+
+/* The same for a list of alternatives that a `|` in this column can belong to. */
+static uint32_t find_alternatives(struct Scanner *s, uint32_t column) {
+  for (uint32_t i = s->open.size - 1; i > 0; i--) {
+    uint16_t e = *array_get(&s->open, i);
+    if (is_alternatives(e) && column_of(e) <= column) return i;
+    if (!is_block(e) && !is_mark(e)) return 0;
+  }
+  return 0;
+}
+
+static inline void push_mark(struct Scanner *s, uint32_t column, uint16_t flag) {
+  array_push(&s->open, (uint16_t)(column < MAX_COLUMN ? column : MAX_COLUMN) | BRACKET_FLAG | flag);
 }
 
 /*
@@ -377,12 +477,22 @@ static bool close_bracket(struct Scanner *s, TSLexer *lexer, int32_t c) {
 
 /* ---------- layout (indent / dedent / newline) -------------------------- */
 
+/* The `let` whose value the block at the index belongs to */
+static uint32_t enclosing_let(const struct Scanner *scanner, uint32_t i) {
+  while (--i > 0 && is_mark(*array_get(&scanner->open, i))) {
+    const uint16_t e = *array_get(&scanner->open, i);
+    if (is_let(e)) return column_of(e) < MAX_COLUMN && !is_done(e) ? i : 0;
+  }
+  return 0;
+}
+
 enum LayoutResult {
   LAYOUT_NONE,   /* no token; only whitespace was consumed */
   LAYOUT_TOKEN,
   LAYOUT_WORD,   /* no token, but the lexer has consumed the start of an identifier */
   LAYOUT_UNICODE_WORD, /* the same, and it isn't plain ASCII */
   LAYOUT_COMMENT, /* no token, but the lexer has consumed a `/-` */
+  LAYOUT_RAW_STRING, /* the same for the `r` of a raw string */
   LAYOUT_STOP,   /* no token, but the lexer has moved past more than whitespace */
 };
 
@@ -391,8 +501,8 @@ static bool is_closer(int32_t c) { return closer_kind(c) != 0; }
 /* Characters that can only continue an expression, never start an item. */
 static bool is_infix_start(int32_t c) {
   if (c == '|' || c == '=' || c == '>' || c == '+' || c == ',' || c == ':' || c == '^' || c == '%' || c == '\\') return true;
-  if (c == 0xd7 /* × */) return true;
-  if (c == 0x2190 /* ← */ || c == 0x2191 || c == 0x2193 || c == 0x21a5 || c == 0x21d1) return false;
+  if (c == '&' || c == 0xd7 /* × */ || c == 0x2022 /* • */ || c == 0x25b8 /* ▸ */) return true;
+  if (c == 0x2190 /* ← */ || c == 0x2191 || c == 0x2193 || c == 0x21a5 || c == 0x21a7 || c == 0x21d1) return false;
   if (c >= 0x2192 && c <= 0x21ff) return true;
   if (c == 0x2200 || c == 0x2202 || c == 0x2203 || c == 0x2205 || c == 0x220f || c == 0x2210 || c == 0x2211
       || c == 0x221a || c == 0x222b || c == 0x22a4 || c == 0x22a5 || c == 0x22a2 || (c >= 0x22c0 && c <= 0x22c3)) return false;
@@ -401,10 +511,16 @@ static bool is_infix_start(int32_t c) {
 
 /* Keywords that continue the statement above them when in the same column. */
 static bool is_continuation_word(const char *w) {
-  static const char *const words[] = {"else", "then", "with", "from", "where", "using", "at",
-    "generalizing", "deriving", "extends", "termination_by", "decreasing_by", "do", "in", NULL};
-  for (int i = 0; words[i]; i++) if (!strcmp(w, words[i])) return true;
-  return false;
+  static const char *const words[] = {"else", "then", "with", "from", "where", "using", "at", "generalizing", "deriving",
+    "extends", "termination_by", "decreasing_by", "partial_fixpoint", "do", "in", "catch", "finally", "until", NULL};
+  return is_one_of(w, words);
+}
+
+/* Commands that can be indented in a `mutual` block. They aren't the start of a tactic. */
+static bool is_declaration_word(const char *w) {
+  static const char *const words[] = {"def", "theorem", "lemma", "abbrev", "instance", "inductive", "structure", "class", "example", "private", "protected",
+    "partial", "noncomputable", "public", NULL};
+  return is_one_of(w, words);
 }
 
 /* The keywords at the start of a file. */
@@ -412,31 +528,214 @@ static bool is_header_word(const char *w) {
   return !strcmp(w, "import") || !strcmp(w, "module") || !strcmp(w, "prelude");
 }
 
+/* ---------- lookahead ---------------------------------------------------- */
+
 /*
- * After `{` or `with`: does a `field := value` item follow, i.e. is there a
- * `:=` before anything that a field's name and binders can't contain?
+ * What a `(`, `{`, or `let` is the start of can often only be told from what
+ * comes after it. These functions look at the characters up to there, so that
+ * the grammar doesn't need any conflicts. In doubt, the answer is the more
+ * common case.
  */
-static bool at_field_assignment(TSLexer *lexer) {
-  int depth = 0;
-  for (int n = 0; n < 400 && !lexer->eof(lexer); n++) {
-    int32_t c = lexer->lookahead;
-    if (depth == 0 && is_id_first(c)) {
-      char word[5] = {0};
-      unsigned len = 0;
-      while (is_id_rest(lexer->lookahead)) {
-        if (len < 4) word[len] = lexer->lookahead < 0x80 ? (char)lexer->lookahead : '?';
-        len++;
-        advance(lexer);
-      }
-      if (len == 4 && !strcmp(word, "with")) return false;
-      continue;
-    }
-    if (c == '(' || c == '{' || c == '[' || c == 0x27e8 || c == 0x2983) depth++;
-    else if (c == ')' || c == '}' || c == ']' || c == 0x27e9 || c == 0x2984) { if (--depth < 0) return false; }
-    else if (depth == 0 && c == ':') { advance(lexer); return lexer->lookahead == '='; }
-    else if (depth == 0 && c != ' ' && c != '\n' && c != '\r' && c != '.' && c != ID_BEGIN_ESCAPE && c != ID_END_ESCAPE
-        && !is_id_rest(c)) return false;
+#define MAX_LOOKAHEAD 2000
+
+/*
+ * Consume an identifier, string, comment, or any other character. Returns the
+ * first character, or a space for a comment.
+ */
+static int32_t look(TSLexer *lexer, char word[32]) {
+  int32_t c = lexer->lookahead;
+  word[0] = 0;
+  if (is_id_first(c)) {
+    scan_word(lexer, word);
+    return c;
+  }
+  advance(lexer);
+  if (c == ID_BEGIN_ESCAPE) {
+    while (!lexer->eof(lexer) && lexer->lookahead != ID_END_ESCAPE && lexer->lookahead != '\n') advance(lexer);
     advance(lexer);
+  } else if (c == '"') {
+    while (!lexer->eof(lexer) && lexer->lookahead != '"') {
+      if (lexer->lookahead == '\\') advance(lexer);
+      advance(lexer);
+    }
+    advance(lexer);
+  } else if (c == '-' && lexer->lookahead == '-') {
+    while (!lexer->eof(lexer) && lexer->lookahead != '\n') advance(lexer);
+    return ' ';
+  } else if (c == '/' && lexer->lookahead == '-') {
+    advance(lexer);
+    scan_block_comment_body(lexer);
+    return ' ';
+  }
+  return c;
+}
+
+static bool is_opener(int32_t c) {
+  return c == '(' || c == '[' || c == '{' || c == 0x27e8 || c == 0x2983 || c == 0x2039 || c == 0x2045 || c == 0x27ea || c == 0x27e6 || c == 0x230a
+    || c == 0x2308 || c == 0x231c;
+}
+static bool is_space(int32_t c) { return c == ' ' || c == '\n' || c == '\r' || c == '\t'; }
+
+/* The start of a term */
+static bool is_term_word(const char *w) {
+  static const char *const words[] = {"let", "letI", "have", "haveI", "show", "suffices", "if", "match", "fun", "do", "by", "return", "for", "unless", "while",
+    "calc", "nomatch", NULL};
+  return is_one_of(w, words);
+}
+
+/* Is the next token a `×`, or an arrow? There can be more binders before that. */
+static bool skip_to_close(TSLexer *lexer);
+static bool at_arrow(TSLexer *lexer, bool arrow) {
+  while (is_space(lexer->lookahead)) advance(lexer);
+  const int32_t c = lexer->lookahead;
+  if (c != '-' && c != 0x2192 && c != 0xd7) return false;
+  advance(lexer);
+  if (c == '-') return arrow && lexer->lookahead == '>';
+  /* Not `→ₗ` or `×ˢ` */
+  return (c == 0xd7 || arrow) && (is_space(lexer->lookahead) || lexer->lookahead == '\'' || lexer->lookahead == '(' || is_id_first(lexer->lookahead));
+}
+
+/* Move past the closing bracket of the current one. */
+static bool skip_to_close(TSLexer *lexer) {
+  char word[32];
+  for (int n = 0, depth = 0; n < MAX_LOOKAHEAD && !lexer->eof(lexer); n++) {
+    int32_t c = look(lexer, word);
+    if (is_opener(c)) depth++;
+    else if (closer_kind(c) && depth-- == 0) return true;
+  }
+  return false;
+}
+
+/* After a `(`: does an option like `priority := high` follow? */
+static bool at_config(TSLexer *lexer) {
+  static const char *const words[] = {
+    "priority", "name", "kind", "behavior", "default_instances", "motive", "generalizing", "dependent", "meta", "withAnonymousAntiquot", NULL};
+  char word[32];
+  scan_word(lexer, word);
+  while (is_space(lexer->lookahead)) advance(lexer);
+  if (lexer->lookahead != ':' || !is_one_of(word, words)) return false;
+  advance(lexer);
+  return lexer->lookahead == '=';
+}
+
+/* After a `(`: do the names of a binder follow? In a term, it has to be one of `(x : α) → β`. */
+static bool at_binder(TSLexer *lexer, bool pattern, bool arrow) {
+  char word[32] = {0};
+  bool constructor = false; /* `(some x)` */
+  unsigned names = 0;
+  for (;; names++) {
+    if (names == 1) constructor = !strcmp(word, "some") || !strcmp(word, "succ");
+    while (is_space(lexer->lookahead)) advance(lexer);
+    if (lexer->lookahead == '$') advance(lexer);
+    if (!is_id_first(lexer->lookahead) && lexer->lookahead != ID_BEGIN_ESCAPE) break;
+    look(lexer, word);
+    if (lexer->lookahead == '.' || is_term_word(word)) return false;
+  }
+  if (names == 0) return false;
+  if (lexer->lookahead == ')') return pattern && !constructor;
+  if (lexer->lookahead == 0x2984) { advance(lexer); return at_arrow(lexer, arrow); }
+  if (lexer->lookahead != ':') return false;
+  advance(lexer);
+  if (lexer->lookahead == '=') return pattern;
+  if (lexer->lookahead == ':') return false;
+  return pattern || (skip_to_close(lexer) && at_arrow(lexer, arrow));
+}
+
+/* Skip the rest of a bracket. Were there commas in it? */
+static bool has_comma(TSLexer *lexer) {
+  char word[32];
+  for (int n = 0, depth = 0; n < MAX_LOOKAHEAD && !lexer->eof(lexer); n++) {
+    const int32_t c = look(lexer, word);
+    if (is_opener(c)) depth++;
+    else if (closer_kind(c)) { if (depth-- == 0) return false; }
+    else if (c == ',' && depth == 0) return true;
+  }
+  return true;
+}
+
+/* After a `{`: which kind of it is this? */
+static enum TokenType brace_kind(TSLexer *lexer, bool pattern) {
+  char word[32];
+  bool only_names = true, typed = false, comma = false, lines = false;
+  unsigned names = 0;
+  for (int n = 0, depth = 0; n < MAX_LOOKAHEAD && !lexer->eof(lexer); n++) {
+    int32_t c = look(lexer, word);
+    if (is_space(c)) { lines |= c == '\n' && depth == 0 && names > 0 && only_names && !comma && !typed; continue; }
+    if (is_opener(c)) { depth++; only_names &= typed; continue; }
+    if (closer_kind(c)) {
+      if (depth-- > 0) continue;
+      if (lines && names > 1 && only_names && !typed && !comma) return FIELDS_LBRACE;
+      return only_names && names > 0 && !comma && (pattern || (typed && at_arrow(lexer, true))) ? BINDER_LBRACE : LBRACE;
+    }
+    if (depth > 0) continue;
+    if (c == '<' && lexer->lookahead == '|') { advance(lexer); only_names = false; continue; }
+    if (c == ':') {
+      if (lexer->lookahead == '=') return FIELDS_LBRACE;
+      if (lexer->lookahead == ':') { advance(lexer); only_names = false; continue; }
+      if (comma && !typed && only_names) return FIELDS_LBRACE;
+      if (pattern && only_names && names > 0) return BINDER_LBRACE;
+      typed = true;
+    }
+    else if (c == '.' && lexer->lookahead == '.') {
+      advance(lexer);
+      if (lexer->lookahead != '.') return FIELDS_LBRACE;
+    }
+    else if (c == '|') { if (lexer->lookahead != '|') return LBRACE; advance(lexer); }
+    else if (c == '/' && lexer->lookahead == '/') return LBRACE;
+    else if (c == ',') comma |= !typed;
+    else if (typed) continue;
+
+    else if (!strcmp(word, "with")) return UPDATE_LBRACE;
+    else if (word[0] || c == ID_BEGIN_ESCAPE) names++;
+    else only_names = false;
+  }
+  return LBRACE;
+}
+
+/*
+ * After `let`: does a pattern follow, and not a name? `some x` in
+ * `let some x := y` is one if there is a `←` instead of the `:=`, or if there
+ * is a `|` after the value. Otherwise this defines a function. `word` has been
+ * read already.
+ */
+static bool at_pattern(TSLexer *lexer, uint16_t column, char word[32]) {
+  int32_t c;
+  while (lexer->lookahead == '.') { advance(lexer); look(lexer, word); }
+  if (lexer->lookahead == '@') return true;
+  bool args = !strcmp(word, "none") || !strcmp(word, "true") || !strcmp(word, "false"), value = false, typed = false, tuple = false;
+  for (int n = 0, depth = 0; n < MAX_LOOKAHEAD && !lexer->eof(lexer); n++) {
+    c = look(lexer, word);
+    if (depth == 1 && !value && !typed) {
+      /* `some (x, y)` */
+      if (c == ',' && tuple) return true;
+      if (c == ':') tuple = false;
+    }
+    if (depth == 0) tuple = c == '(';
+    if (c == '\n' && value) {
+      uint16_t indent = 0;
+      while (lexer->lookahead == ' ') { advance(lexer); indent++; }
+      if ((indent < column || (indent == column && lexer->lookahead != '|')) && lexer->lookahead != '\n') return false;
+    }
+    if (is_space(c)) continue;
+    if (c == '+' && !args && !value && !typed) return true;
+    if (is_opener(c)) { depth++; args = true; continue; }
+    if (closer_kind(c)) { if (depth-- == 0) return false; continue; }
+    if (depth > 0) continue;
+    if (c == ';') return false;
+    if (c == '|') {
+      if (lexer->lookahead == '|' || lexer->lookahead == '>') { advance(lexer); continue; }
+      return value;
+    }
+    if (value) { if (!strcmp(word, "match")) return false; continue; }
+    if (c == ':') {
+      if (lexer->lookahead == ':') return true;
+      if (lexer->lookahead == '=') { if (!args) return false; value = true; continue; }
+      if (!args) return false;
+      typed = true;
+    }
+    else if (c == 0x2190 || (c == '<' && lexer->lookahead == '-')) return args && !typed;
+    else if (c == ',' && !typed) return true;
+    else args = true;
   }
   return false;
 }
@@ -452,6 +751,44 @@ static bool at_command(TSLexer *lexer) {
   char word[32];
   scan_word(lexer, word);
   return is_command_word(word) && lexer->lookahead != '.';
+}
+
+/*
+ * What is in a quotation? If a part of a command is optional or repeated, like
+ * in `` `($[$doc]? def $x := $y) ``, it is read as a list of tokens.
+ */
+enum QuotationKind { Q_OTHER, Q_COMMANDS, Q_TOKENS };
+static enum QuotationKind quotation_kind(TSLexer *lexer) {
+  char word[32];
+  bool command = false;
+  while (is_space(lexer->lookahead)) advance(lexer);
+  if (lexer->lookahead == '$') {
+    /* `$mods:declModifiers def …` */
+    advance(lexer);
+    if (lexer->lookahead == '[') return Q_TOKENS;
+    scan_word(lexer, word);
+    if (lexer->lookahead != ':') return Q_OTHER;
+    advance(lexer);
+    scan_word(lexer, word);
+    while (is_space(lexer->lookahead)) advance(lexer);
+    return at_command(lexer) ? Q_TOKENS : Q_OTHER;
+  }
+  if (lexer->lookahead == '@') {
+    advance(lexer);
+    command = lexer->lookahead == '[';
+  } else {
+    scan_word(lexer, word);
+    command = lexer->lookahead == ' ' && (is_command_word(word) || !strcmp(word, "deriving"));
+    if (lexer->lookahead == '%') { advance(lexer); return lexer->lookahead == ' ' ? Q_TOKENS : Q_OTHER; }
+  }
+  if (!command) return Q_OTHER;
+  for (int n = 0, depth = 0; n < MAX_LOOKAHEAD && !lexer->eof(lexer); n++) {
+    int32_t c = look(lexer, word);
+    if (c == '$' && lexer->lookahead == '[' && depth == 0) return Q_TOKENS;
+    if (is_opener(c)) depth++;
+    else if (closer_kind(c) && depth-- == 0) break;
+  }
+  return Q_COMMANDS;
 }
 
 /*
@@ -482,9 +819,29 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
   }
   if (valid[HEAD_START]) { array_push(&scanner->open, bracket(K_HEAD)); EMIT(HEAD_START); }
   if (valid[HEAD_END]) {
-    uint32_t i = find_open(scanner, K_HEAD);
+    uint32_t i = find_mark(scanner, K_HEAD);
     if (i) scanner->open.size = i;
     EMIT(HEAD_END);
+  }
+  if (valid[TRY_START]) { array_push(&scanner->open, bracket(K_TRY)); EMIT(TRY_START); }
+  if (valid[SIGNATURE_START]) {
+    uint32_t i = scanner->open.size - 1;
+    while (is_mark(*array_get(&scanner->open, i))) i--;
+    /* An antiquotation can stand for a whole declaration: `let rec $d; x` */
+    if (lexer->lookahead != ';' || (is_block(*array_get(&scanner->open, i)) && (*array_get(&scanner->open, i) & ITEMS_FLAG))) {
+      array_push(&scanner->open, bracket(K_SIGNATURE));
+      EMIT(SIGNATURE_START);
+    }
+  }
+  if (valid[LOOP_START]) { array_push(&scanner->open, bracket(K_LOOP)); EMIT(LOOP_START); }
+  if (valid[IF_START]) {
+    char word[32] = {0};
+    array_push(&scanner->open, bracket(K_IF));
+    while (is_space(lexer->lookahead)) advance(lexer);
+    if (is_id_first(lexer->lookahead)) scan_word(lexer, word);
+    if (strcmp(word, "let")) EMIT(IF_START);
+    push_mark(scanner, MAX_COLUMN, LET_FLAG);
+    EMIT(IF_LET_START);
   }
 
   uint32_t indent = 0;
@@ -517,8 +874,8 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
 
   /* The innermost block or bracket, and the innermost block. */
   uint32_t inner = scanner->open.size - 1;
-  while (*array_get(&scanner->open, inner) == bracket(K_HEAD)) inner--;
-  const bool in_head = inner != scanner->open.size - 1;
+  while (is_mark(*array_get(&scanner->open, inner))) inner--;
+  const bool in_head = find_mark(scanner, K_HEAD) > inner;
   const uint16_t entry = *array_get(&scanner->open, inner);
   uint32_t outer = inner;
   while (!is_block(*array_get(&scanner->open, outer))) outer--;
@@ -526,6 +883,10 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
   const bool block = nested && is_block(entry);
   const bool fields = entry & COMMA_FLAG;
   const uint16_t top = column_of(*array_get(&scanner->open, outer));
+  /* A new block has to be deeper than the line that it is in, but not necessarily deeper than an inline block. */
+  uint32_t line = outer;
+  while (line > 0 && (!is_block(*array_get(&scanner->open, line)) || (*array_get(&scanner->open, line) & (INLINE_FLAG | TERM_FLAG)))) line--;
+  const uint16_t base = column_of(*array_get(&scanner->open, line));
 #define POP() do { scanner->open.size = inner; } while (0)
 #define NEXT_ITEM() do { \
     scanner->open.size = inner + 1; \
@@ -544,10 +905,11 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
   /* A command keyword in column 0 ends everything that is still open, even
      brackets. If the grammar doesn't allow a command here, the token makes the
      parser recover at the top level instead of reading on. */
-  const bool in_code = valid[SCANNED_IDENT] || valid[DEDENT] || valid[NEWLINE] || valid[BLOCK_START] || valid[COMMAND_START] || valid[CLOSE];
+  const bool in_code = valid[SCANNED_IDENT] || valid[DEDENT] || valid[NEWLINE] || valid[BLOCK_START] || valid[COMMAND_START] || valid[CLOSE]
+    || valid[ALTERNATIVES_START] || valid[FIELDS_START] || valid[CALC_START] || valid[INDENT] || valid[ITEMS_START];
   /* The parser has accepted a token that doesn't fit, see "Follow sets" in the grammar. */
   if (valid[NEVER] && !in_code) {
-    if (!newline) return none;
+    if (!newline || scanner->item == NO_RECOVERY) return none;
     if (abandon(scanner, indent)) EMIT(ABANDONED_ITEM);
     if (eof) EMIT(ABANDONED_COMMAND);
     if (indent > 0 || minus) return none;
@@ -561,9 +923,26 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
     if (valid[END_OF_FILE]) EMIT(END_OF_FILE);
   }
   bool word_read = false, ascii = true;
+#define READ_WORD() do { \
+    if (word_read) break; \
+    word_read = true; \
+    ascii = scan_word(lexer, word); \
+    const bool raw = word[0] == 'r' && !word[1] && (lexer->lookahead == '"' || lexer->lookahead == '#'); \
+    none = comment || (ascii && !raw && lexer->lookahead == '"') ? LAYOUT_STOP \
+      : raw ? LAYOUT_RAW_STRING : ascii ? LAYOUT_WORD : LAYOUT_UNICODE_WORD; \
+  } while (0)
+/* Consume the word. Its token can't start before a comment, so read that one first. */
+#define EMIT_WORD(token) do { \
+    if (comment) return LAYOUT_STOP; \
+    lexer->mark_end(lexer); \
+    EMIT(token); \
+  } while (0)
   const bool deeper = newline && indent > 0;
-  const bool at_top = !nested && valid[COMMAND_START] && !(deeper && (valid[BLOCK_START] || valid[INDENT]));
-  const bool in_column_0 = newline && indent == 0 && !(valid[DEDENT] && block && top > 0);
+  const bool at_top = !nested && valid[COMMAND_START] && (newline || !valid[SCANNED_IDENT])
+    && !(deeper && (valid[BLOCK_START] || valid[INDENT] || valid[ITEMS_START]));
+  /* The commands in a quotation can be indented. */
+  const bool in_quotation = entry == bracket(K_QUOTATION) && newline && valid[COMMAND_START];
+  const bool in_column_0 = in_quotation || (newline && indent == 0 && !(valid[DEDENT] && block && top > 0 && !(entry & COMMA_FLAG)));
   if (!eof && !minus && in_code && (in_column_0 || at_top)) {
     const bool only_command = !nested && valid[COMMAND_START] && !valid[CLOSE] && !valid[SCANNED_IDENT] && !valid[INDENT] && !valid[BLOCK_START];
     /* Looking up the column is slow, so only do it at the start of a file, where there is no line break. */
@@ -573,12 +952,15 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
       if (valid[COMMAND_EXPECTED] && !valid[COMMAND_START]) return none;
       advance(lexer);
       command = c == '@' ? lexer->lookahead == '[' : lexer->lookahead >= 'a' && lexer->lookahead <= 'z';
-      if (command && c == '#' && !(newline && indent == 0)) command = false; /* `#s` is also a prefix operator */
+      if (command && c == '#' && !(newline && indent == 0) && !(only_command && line_start)) command = false; /* `#s` is also a prefix operator */
       if (!command) return LAYOUT_STOP;
     } else if (c >= 'a' && c <= 'z') {
-      word_read = true;
-      ascii = scan_word(lexer, word);
-      command = is_command_word(word) && lexer->lookahead != '.';
+      READ_WORD();
+      command = lexer->lookahead != '.' && (is_command_word(word)
+        /* Most commands that are defined in Lean contain a `_`. */
+        || (newline && valid[COMMAND_START] && !valid[INDENT] && !(in_quotation && valid[BLOCK_START]) && (!block || top > 0) && !is_continuation_word(word)
+          /* No command goes on in column 0 with another word. */
+          && (has_underscore(word) || (!nested && newline && indent == 0 && valid[SCANNED_IDENT] && !valid[BLOCK_START] && !valid[ITEMS_START] && !is_term_word(word)))));
       /* `public meta import` belongs to the header of the file, and `deriving` usually to the declaration. */
       while (!strcmp(word, "public") || !strcmp(word, "meta") || !strcmp(word, "deriving")) {
         bool deriving = word[0] == 'd';
@@ -592,6 +974,12 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
         }
       }
     }
+    if (command && entry == bracket(K_QUOTATION)) {
+      scanner->open.size = inner + 1;
+      scanner->item = NO_RECOVERY;
+      if (valid[COMMAND_START]) EMIT(COMMAND_START);
+      return LAYOUT_STOP;
+    }
     if (command) {
       /* Close the blocks one by one even if the grammar doesn't allow it here:
          tree-sitter only looks back a few levels when it recovers, too few to
@@ -604,7 +992,6 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
     }
     /* An unknown command: the parser recovers after this token. */
     if (only_command && line_start && word_read && !is_continuation_word(word) && !is_header_word(word)) EMIT(COMMAND_START);
-    if (word_read) none = comment ? LAYOUT_STOP : ascii ? LAYOUT_WORD : LAYOUT_UNICODE_WORD;
   }
 
   /* A doc comment in column 0 belongs to the next command, so it ends everything as well,
@@ -615,28 +1002,296 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
     if (lexer->lookahead != '-') return LAYOUT_STOP;
     advance(lexer);
     if (lexer->lookahead == '-' || lexer->lookahead == '!') {
+      if (in_quotation) { scanner->open.size = inner + 1; scanner->item = NO_RECOVERY; EMIT(COMMAND_START); }
       if (nested) CLOSE_ONE();
       EMIT(COMMAND_START);
     }
     return LAYOUT_COMMENT;
   }
 
-  if (valid[FIELDS_START] || valid[BRACE_START]) {
-    uint32_t column = newline || minus ? indent : lexer->get_column(lexer);
-    if (valid[FIELDS_START] && !minus && (is_id_first(c) || c == ID_BEGIN_ESCAPE) && at_field_assignment(lexer)) {
-      push_block(scanner, column, COMMA_FLAG);
-      EMIT(FIELDS_START);
-    }
-    if (valid[BRACE_START]) EMIT(BRACE_START);
-    return LAYOUT_STOP;
+  if (c != '|' && c != '%' && valid[BINDERS_START]) { array_push(&scanner->open, bracket(K_BINDERS)); EMIT(BINDERS_START); }
+  const bool binders = *array_back(&scanner->open) == bracket(K_BINDERS) || valid[MORE_BINDERS];
+  /* `$x:kind` */
+  if (*array_back(&scanner->open) == bracket(K_BINDERS) && valid[BINDERS_END] && !(c == ':' && !space && valid[ANTIQUOT_KIND])) {
+    static const int32_t after[] = {',', ':', '=', 0x21a6, '<', '>', 0x2208, 0x2209, 0x2264, 0x2265, 0x2260, 0x2286, 0x2282, 0x2287, 0x2283, 0x2202};
+    bool at_end = false;
+    for (unsigned i = 0; i < sizeof after / sizeof *after; i++) at_end |= c == after[i];
+    if (c == 'i') { READ_WORD(); at_end = !strcmp(word, "in"); }
+    if (at_end) { scanner->open.size--; EMIT(BINDERS_END); }
   }
-  if (valid[BLOCK_START] && !eof && c != '/') {
-    uint32_t column = newline || minus ? indent : lexer->get_column(lexer);
-    if (newline ? column > top || (column == top && outer > 0) : !is_closer(c) && c != ',') {
-      push_block(scanner, column, newline ? COMMA_FLAG : 0);
+  /* Is the next `:=`, `|`, or `where` the start of the value of a declaration? */
+  bool at_value = false;
+  if (valid[VALUE_START]) {
+    uint32_t i = scanner->open.size - 1;
+    while (i > inner && (*array_get(&scanner->open, i) == bracket(K_HEAD) || *array_get(&scanner->open, i) == bracket(K_IF)
+        || is_done(*array_get(&scanner->open, i)) || (c != '|' && is_alternatives(*array_get(&scanner->open, i))))) i--;
+    at_value = i > inner && *array_get(&scanner->open, i) == bracket(K_SIGNATURE);
+  }
+
+  if (block && (entry & BRACED_FLAGS) == BRACED_FLAGS && valid[DEDENT] && c != '/') { POP(); EMIT(DEDENT); }
+
+  /* Ends by indentation come before anything that a keyword could mean. */
+  bool goes_on = false;
+  if (newline && !minus && block && (entry & (TERM_FLAG | INLINE_FLAG)) && indent < top && (c == 'e' || c == 't' || c == 'c' || c == 'f')) {
+    READ_WORD();
+    const enum Kind k = !strcmp(word, "else") || !strcmp(word, "then") ? K_IF : !strcmp(word, "catch") || !strcmp(word, "finally") ? K_TRY : 0;
+    goes_on = k && find_mark(scanner, k) > inner;
+    /* `if a then do if b then⏎    c⏎  else` */
+    if (entry & INLINE_FLAG) {
+      for (uint32_t i = inner; i > 0 && (is_block(*array_get(&scanner->open, i)) || is_mark(*array_get(&scanner->open, i))); i--) {
+        goes_on &= *array_get(&scanner->open, i) != bracket(k);
+      }
+    }
+  }
+  /* After the name of a tactic, a `|` only belongs to it if it is further right than those around it. */
+  bool starts = valid[ALTERNATIVES_START];
+  if (starts && c == '|' && valid[TACTIC_NAME]) {
+    const uint32_t i = find_alternatives(scanner, MAX_COLUMN);
+    bool one_line = i && !newline;
+    for (uint32_t k = i + 1; one_line && k < scanner->open.size; k++) {
+      const uint16_t e = *array_get(&scanner->open, k);
+      if (is_block(e) && !(e & INLINE_FLAG)) one_line = false;
+    }
+    if (one_line || (i && newline && column_of(*array_get(&scanner->open, i)) >= indent)) starts = false;
+  }
+  /* The last declaration of a `where` can have a `termination_by` in the column of the `where`. */
+  if (newline && !minus && block && (entry & ITEMS_FLAG) && indent < top && valid[DEDENT] && (c == 't' || c == 'd')) {
+    READ_WORD();
+    goes_on = !strncmp(word, "termination_by", 14) || !strcmp(word, "decreasing_by");
+  }
+  /* The `finally` after the declarations of a `where` can be in their column. */
+  if (newline && !minus && block && (entry & ITEMS_FLAG) && indent == top && valid[DEDENT] && c == 'f' && !find_mark(scanner, K_TRY)) {
+    READ_WORD();
+    if (!strcmp(word, "finally")) { POP(); EMIT(DEDENT); }
+  }
+  /* `by simp⏎  using x` */
+  if (newline && !minus && block && (entry & INLINE_FLAG) && !(entry & (TERM_FLAG | ITEMS_FLAG)) && indent < top && c == 'u') {
+    READ_WORD();
+    uint32_t i = inner - 1;
+    while (i > 0 && !is_block(*array_get(&scanner->open, i))) i--;
+    goes_on = !strcmp(word, "using") && indent > column_of(*array_get(&scanner->open, i));
+  }
+  const bool less = !goes_on && newline && block && !fields && indent < top && valid[DEDENT]
+    && !(c == '|' && (starts ? indent + 1 >= base : find_alternatives(scanner, indent) > inner));
+  if (!less && !eof && !minus) {
+    if (c == '|') {
+      const uint32_t column = newline ? indent : lexer->get_column(lexer);
+      lexer->advance(lexer, false);
+      const int32_t n = lexer->lookahead;
+      const bool bar = n != '|' && n != '>' && n != '-';
+      if (bar && starts) {
+        uint32_t i = find_mark(scanner, K_HEAD);
+        if (i > inner) scanner->open.size = i;
+
+        push_mark(scanner, column, ALTERNATIVES_FLAG);
+        EMIT(ALTERNATIVES_START);
+      }
+      if (bar && valid[VALUE_START]) {
+        /* `let f : a → b | x => y` */
+        const uint32_t i = at_value ? find_mark(scanner, K_SIGNATURE) : newline && *array_back(&scanner->open) == bracket(K_NAME) ? scanner->open.size - 1
+          : fields && inner == scanner->open.size - 1 ? scanner->open.size : 0;
+        if (i) { scanner->open.size = i; EMIT(VALUE_START); }
+      }
+      if (bar && !valid[PATTERN_BAR]) {
+        uint32_t i = find_mark(scanner, K_PATTERN), j = find_alternatives(scanner, newline ? indent : MAX_COLUMN);
+        const uint32_t last = find_alternatives(scanner, MAX_COLUMN);
+        /* `| a => let (x, y) := z; x⏎| b => …` */
+        if (i > inner && newline && is_let(*array_get(&scanner->open, i - 1)) && column_of(*array_get(&scanner->open, i - 1)) > indent
+            && column_of(*array_get(&scanner->open, i - 1)) < MAX_COLUMN) i = 0;
+        if (last > j && last > inner && valid[ALTERNATIVES_END]) { scanner->open.size = last; EMIT(ALTERNATIVES_END); }
+        if (i > j && i > inner && valid[ELSE_BAR]) {
+          if (comment) return LAYOUT_STOP;
+          scanner->open.size = i;
+          lexer->mark_end(lexer);
+          EMIT(ELSE_BAR);
+        }
+        if (i > j && i < inner && block && newline && valid[DEDENT]) { POP(); EMIT(DEDENT); }
+        if (j < i) j = i;
+        if (j > 0 && j < inner && block && (newline ? indent <= top : (entry & INLINE_FLAG) || (i == j && (entry & TERM_FLAG))) && valid[DEDENT]) { POP(); EMIT(DEDENT); }
+      }
+      return LAYOUT_STOP;
+    }
+    if (c == 'e' || c == 'd' || c == 'c' || c == 'f') {
+      READ_WORD();
+      const enum Kind k = !strcmp(word, "else") ? K_IF : !strcmp(word, "do") ? K_LOOP
+        : !strcmp(word, "catch") || !strcmp(word, "finally") ? K_TRY : 0;
+      const uint32_t i = k ? find_mark(scanner, k) : 0;
+      if (i > 0) {
+        if (i < inner && block && valid[DEDENT]) { POP(); EMIT(DEDENT); }
+        const enum TokenType t = k == K_IF ? ELSE : LOOP_DO;
+        if (i > inner && k != K_TRY && valid[t]) {
+          if (comment) return LAYOUT_STOP;
+          scanner->open.size = i;
+          if (t == ELSE && valid[ELSE_IF] && lexer->lookahead == ' ') {
+            char next[32];
+            lexer->mark_end(lexer);
+            while (lexer->lookahead == ' ') advance(lexer);
+            scan_word(lexer, next);
+            EMIT(!strcmp(next, "if") ? ELSE_IF : ELSE);
+          }
+          EMIT_WORD(t);
+        }
+      }
+    }
+    /* `match f fun x =>⏎  y with` */
+    if (c == 'w' && block && valid[DEDENT]) {
+      const uint32_t i = find_mark(scanner, K_HEAD);
+      READ_WORD();
+      if (!strcmp(word, "with") && i > 0 && i < inner) { POP(); EMIT(DEDENT); }
+    }
+    /* `if x ← do f then` */
+    if (c == 't' && block && valid[DEDENT]) {
+      const uint32_t i = find_mark(scanner, K_IF);
+      READ_WORD();
+      if (!strcmp(word, "then") && i > 0 && i < inner) { POP(); EMIT(DEDENT); }
+    }
+    if (valid[VALUE_START] && (c == ':' || c == 'w') && at_value) {
+      bool value;
+      if (c == 'w') { READ_WORD(); value = !strcmp(word, "where"); }
+      else { advance(lexer); value = lexer->lookahead == '='; }
+      if (value) { scanner->open.size = find_mark(scanner, K_SIGNATURE); EMIT(VALUE_START); }
+      if (c == ':') return LAYOUT_STOP;
+    }
+    if ((valid[TERM_TACTIC] || valid[BLOCK_TACTIC]) && c >= 'a' && c <= 'z' && !(newline && (valid[NEWLINE] || valid[BLOCK_START]))) {
+      READ_WORD();
+      if (lexer->lookahead != '.') {
+        if (is_term_tactic(word)) {
+          if (!comment && is_list_tactic(word)) array_push(&scanner->open, bracket(word[0] == 'g' || word[0] == 'i' ? K_LIST : K_TERMS));
+          else if (!comment && is_name_tactic(word)) array_push(&scanner->open, bracket(K_NAME));
+          EMIT_WORD(!strcmp(word, "cases") || !strcmp(word, "induction") || !strcmp(word, "fun_cases") || !strcmp(word, "fun_induction")
+            ? INDUCTION_TACTIC : TERM_TACTIC);
+        }
+        if (is_block_tactic(word)) EMIT_WORD(BLOCK_TACTIC);
+      }
+    }
+    if (valid[PATTERN_START]) {
+      if (is_id_first(c) || c == ID_BEGIN_ESCAPE) {
+        if (!word_read) look(lexer, word);
+        if (!strcmp(word, "rec") && valid[REC] && is_space(lexer->lookahead)) {
+          if (!comment) array_push(&scanner->open, bracket(K_REC));
+          EMIT_WORD(REC);
+        }
+        if (!strcmp(word, "mut")) return LAYOUT_STOP;
+        if (valid[NAME_START] && !at_pattern(lexer, top, word)) {
+          array_push(&scanner->open, bracket(K_NAME));
+          EMIT(NAME_START);
+        }
+      }
+      /* `have ⦃x⦄ (h : a) : b := c` */
+      else if (c == 0x2983 && valid[NAME_START]) { array_push(&scanner->open, bracket(K_NAME)); EMIT(NAME_START); }
+      else if (c == '$' && valid[NAME_START]) {
+        /* `$x := $y | $z` */
+        bool value = false, bar = false;
+        for (int n = 0, depth = 0; n < MAX_LOOKAHEAD && !lexer->eof(lexer) && lexer->lookahead != '\n'; n++) {
+          const int32_t d = look(lexer, word);
+          if (is_opener(d)) depth++;
+          else if (closer_kind(d) && depth-- == 0) break;
+          else if (depth == 0 && d == ':' && lexer->lookahead == '=') value = true;
+          else if (depth == 0 && d == ';') break;
+          else if (depth == 0 && d == '|' && value && lexer->lookahead == ' ') { bar = true; break; }
+        }
+        if (!bar) EMIT(NAME_START);
+      }
+      else if (c == ':' || c == '|' || c == '+' || c == '-' || c == '=' || c == 0x2190) return LAYOUT_STOP;
+      /* `tfae_have 1 → 2⏎| h => …` */
+      array_push(&scanner->open, bracket(is_digit_ascii(c) ? K_NAME : K_PATTERN));
+      EMIT(PATTERN_START);
+    }
+  }
+
+/* The column of the next token, which might be a word that has been read already */
+#define COLUMN() (newline || minus ? indent : lexer->get_column(lexer) - (word_read ? (uint32_t)strlen(word) : 0))
+  if (valid[FIELDS_START]) {
+    push_block(scanner, COLUMN(), COMMA_FLAG | (newline ? 0 : INLINE_FLAG));
+    EMIT(FIELDS_START);
+  }
+  if (valid[CALC_START] && !eof && c != '/') {
+    if (!newline) push_block(scanner, base + 1, INLINE_FLAG | CALC_FLAG);
+    else if (indent > base || (indent == base && line > 0)) push_block(scanner, indent, CALC_FLAG);
+    else return none;
+    EMIT(CALC_START);
+  }
+  /* What a block starts with can only be told after the comments. */
+  if (valid[BLOCK_NUMBER] && is_digit_ascii(c)) return none;
+  if (valid[BLOCK_START] && c == '/' && newline && !comment && indent > base) {
+    if (scan_comment_line(lexer)) return LAYOUT_TOKEN;
+    push_block(scanner, indent, 0);
+    EMIT(BLOCK_START);
+  }
+  /* `initialize x : T ← e` */
+  if (valid[BLOCK_START] && valid[NAME_START] && !newline && (is_id_first(c) || c == ID_BEGIN_ESCAPE)) {
+    const uint32_t column = COLUMN();
+    if (!word_read) look(lexer, word);
+    while (lexer->lookahead == '.') { advance(lexer); look(lexer, word); }
+    while (is_space(lexer->lookahead)) advance(lexer);
+    if (lexer->lookahead == ':') {
+      advance(lexer);
+      if (lexer->lookahead != '=') EMIT(NAME_START);
+    }
+    push_block(scanner, column, INLINE_FLAG);
+    EMIT(BLOCK_START);
+  }
+  if (valid[BLOCK_START] && !eof && c != '/' && strcmp(word, "else")) {
+    const uint32_t column = COLUMN();
+    /* A block at the top level can be in column 0 if it doesn't start like a command. */
+    /* But in `· have : a := by⏎· simp`, the second line is the next item. */
+    bool in_block = newline ? column > base || (column == base && line > 0 && !(c == 0xb7 && outer > line)) : !is_closer(c) && c != ',';
+    if (!in_block && column == 0 && (is_id_first(c) || c == '(')) {
+      if (c != '(' && !word_read) look(lexer, word);
+      in_block = !has_underscore(word) && !is_header_word(word) && !is_continuation_word(word) && strcmp(word, "end");
+    }
+    if (in_block) {
+      push_block(scanner, column, newline ? 0 : INLINE_FLAG);
       EMIT(BLOCK_START);
     }
     /* Otherwise the block is empty, and the line is an item or the end of an enclosing one. */
+  }
+
+  /* A type after the last field, like in `{ x := 1 : T }`, unless it is the type of the field: `{ x : T := 1 }` */
+  if (c == ':' && block && fields && *array_get(&scanner->open, inner - 1) == bracket(K_BRACE) && valid[DEDENT] && !(find_mark(scanner, K_NAME) > inner)
+      && !(find_mark(scanner, K_IF) > inner)) {
+    advance(lexer);
+    if (lexer->lookahead == '=' || lexer->lookahead == ':') return LAYOUT_STOP;
+    char text[32];
+    for (int n = 0, depth = 0; n < MAX_LOOKAHEAD && !lexer->eof(lexer); n++) {
+      int32_t d = look(lexer, text);
+      if (is_opener(d)) depth++;
+      else if (closer_kind(d) && depth-- == 0) { POP(); EMIT(DEDENT); }
+      else if (depth == 0 && d == ':' && lexer->lookahead == '=') break;
+    }
+    return LAYOUT_STOP;
+  }
+
+  /* `theorem x :⏎  if a then⏎    b⏎  else⏎    c := by simp` */
+  bool in_let = find_mark(scanner, K_NAME) > inner || find_mark(scanner, K_PATTERN) > inner;
+  for (uint32_t i = inner + 1; i < scanner->open.size; i++) in_let |= is_let(*array_get(&scanner->open, i)) && !is_done(*array_get(&scanner->open, i));
+  /* `(by simp : T)` */
+  uint32_t around = inner;
+  while (around > 0 && (is_block(*array_get(&scanner->open, around)) || is_mark(*array_get(&scanner->open, around)))) around--;
+  const uint16_t e = *array_get(&scanner->open, around);
+  if (c == ':' && block && !fields && !in_let && !(find_mark(scanner, K_IF) > inner) && around > 0 && (e == bracket(K_PAREN) || e == bracket(K_BRACE)) && valid[DEDENT]
+      && !in_head && !(find_mark(scanner, K_NAME) > inner) && !(find_mark(scanner, K_PATTERN) > inner) && !(find_mark(scanner, K_LIST) > inner)) {
+    advance(lexer);
+    if (lexer->lookahead == '=' || lexer->lookahead == ':' || !(space || newline || is_space(lexer->lookahead))) return LAYOUT_STOP;
+    while (lexer->lookahead == ' ') advance(lexer);
+    if (is_digit_ascii(lexer->lookahead)) { /* `(by ext : 2; simp)` */
+      while (is_digit_ascii(lexer->lookahead)) advance(lexer);
+      while (lexer->lookahead == ' ') advance(lexer);
+      if (lexer->lookahead == ';' || lexer->lookahead == '\n' || lexer->lookahead == ')') return LAYOUT_STOP;
+    }
+    char text[32];
+    for (int n = 0, depth = 0; n < MAX_LOOKAHEAD && !lexer->eof(lexer); n++) {
+      int32_t d = look(lexer, text);
+      if (is_opener(d)) depth++;
+      else if (closer_kind(d) && depth-- == 0) { POP(); EMIT(DEDENT); }
+      else if (depth == 0 && ((d == ':' && lexer->lookahead == '=') || (d == '=' && lexer->lookahead == '>') || d == 0x21a6)) break;
+    }
+    return LAYOUT_STOP;
+  }
+  if (c == ':' && block && ((entry & TERM_FLAG) || find_mark(scanner, K_SIGNATURE)) && !in_let && valid[DEDENT]) {
+    advance(lexer);
+    if (lexer->lookahead == '=') { POP(); EMIT(DEDENT); }
+    return LAYOUT_STOP;
   }
 
   /* Closing brackets */
@@ -653,6 +1308,7 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
     if (comment) return LAYOUT_STOP;
     scanner->open.size = inner + 1;
     close_bracket(scanner, lexer, c);
+    if (c == '}') scanner->item = NO_RECOVERY;
     return LAYOUT_TOKEN;
   }
   if (c == NORM_BAR) {
@@ -680,25 +1336,88 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
     EMIT(CLOSE);
   }
 
+  if (c == ';' && valid[LET_SEMICOLON]) {
+    uint32_t i = scanner->open.size - 1;
+    while (i > inner && !(is_let(*array_get(&scanner->open, i)) && !is_done(*array_get(&scanner->open, i))
+        && column_of(*array_get(&scanner->open, i)) < MAX_COLUMN)) i--;
+    if (i > inner) {
+      advance(lexer);
+      if (comment) return LAYOUT_STOP;
+      scanner->open.size = i + 1;
+      *array_get(&scanner->open, i) |= DONE_FLAG;
+      EMIT_WORD(LET_SEMICOLON);
+    }
+  }
   if (!newline) {
-    /* A `,` ends a block on one line if it can belong to something around it. */
-    if (c == ',' && block && !in_head && !fields && valid[DEDENT]) { POP(); EMIT(DEDENT); }
+    /* A `,` ends a block if it can belong to something around it. */
+    if (c == ',' && block && !in_head && !fields && valid[DEDENT] && !(find_mark(scanner, K_LIST) > inner) && !(find_mark(scanner, K_TERMS) > inner) && !(find_mark(scanner, K_LOOP) > inner)) {
+      /* In the pattern of an alternative, a `=>` follows. */
+      const bool alternatives = find_alternatives(scanner, MAX_COLUMN) > inner;
+      uint32_t i = inner;
+      if (!(entry & INLINE_FLAG)) {
+        while (i > 0 && (is_block(*array_get(&scanner->open, i)) ? !(*array_get(&scanner->open, i) & COMMA_FLAG)
+          : is_mark(*array_get(&scanner->open, i)) && *array_get(&scanner->open, i) != bracket(K_REC))) i--;
+      }
+      if (i > 0) {
+        if (alternatives) {
+          char text[32];
+          for (int n = 0, depth = 0; n < MAX_LOOKAHEAD && !lexer->eof(lexer); n++) {
+            const int32_t d = look(lexer, text);
+            if (is_opener(d)) depth++;
+            else if (closer_kind(d) && depth-- == 0) break;
+            else if (depth == 0 && ((d == '=' && lexer->lookahead == '>') || d == 0x21a6)) return LAYOUT_STOP;
+            else if (depth == 0 && (d == 0x3bb || (d == ':' && lexer->lookahead == '=') || !strcmp(text, "fun") || !strcmp(text, "by")
+                || !strcmp(text, "match") || !strcmp(text, "if") || !strcmp(text, "have") || !strcmp(text, "let") || !strcmp(text, "show"))) break;
+          }
+        }
+        POP();
+        while (is_alternatives(*array_back(&scanner->open))) array_pop(&scanner->open);
+        EMIT(DEDENT);
+      }
+    }
+    if (c == 'w' && block && valid[DEDENT]) {
+      READ_WORD();
+      if (!strcmp(word, "where")) { POP(); EMIT(DEDENT); }
+    }
+    /* `let x :=⏎    a;` */
+    if (c == ';' && block && (entry & TERM_FLAG) && valid[DEDENT] && !in_let && enclosing_let(scanner, inner)) { POP(); EMIT(DEDENT); }
     goto opening;
   }
-  if (valid[INDENT] && indent > top && c != '|') {
-    push_block(scanner, indent, COMMA_FLAG);
-    EMIT(INDENT);
+  if (valid[ITEMS_START] && !valid[INDENT] && indent == 0 && newline && line == 0 && (c == '(' || is_id_first(c))) {
+    bool field = c == '(';
+    if (!field) {
+      if (!word_read) look(lexer, word);
+      while (lexer->lookahead == ' ') advance(lexer);
+      field = lexer->lookahead == ':';
+    }
+    if (field) { push_block(scanner, 0, ITEMS_FLAG); EMIT(ITEMS_START); }
+    return LAYOUT_STOP;
+  }
+  if ((valid[INDENT] || valid[ITEMS_START]) && indent > base && c != '|') {
+    push_block(scanner, indent, valid[INDENT] ? TERM_FLAG : ITEMS_FLAG);
+    EMIT(valid[INDENT] ? INDENT : ITEMS_START);
+  }
+  const bool first_step = (entry & CALC_FLAG) && (entry & INLINE_FLAG);
+  if (block && (entry & CALC_FLAG) && c == '_' && valid[NEWLINE] && (first_step ? indent >= top : indent > top)) {
+    advance(lexer);
+    if (lexer->lookahead != ' ') return LAYOUT_STOP;
+    if (first_step) {
+      POP();
+      push_block(scanner, indent, CALC_FLAG);
+    }
+    scanner->item = item;
+    EMIT(NEWLINE);
   }
   if (block) {
     /* The steps of a `calc` may be indented less than its first step. */
-    if (c == '_' && valid[NEWLINE] && valid[DEDENT] && indent < top) {
+    if ((entry & CALC_FLAG) && c == '_' && valid[NEWLINE] && valid[DEDENT] && indent < top) {
       uint32_t o = inner - 1;
       while (!is_block(*array_get(&scanner->open, o))) o--;
-      if (indent > column_of(*array_get(&scanner->open, o))) {
+      if (indent >= column_of(*array_get(&scanner->open, o))) {
         advance(lexer);
         if (lexer->lookahead == ' ') {
           POP();
-          push_block(scanner, indent, COMMA_FLAG);
+          push_block(scanner, indent, CALC_FLAG);
           scanner->item = item;
           EMIT(NEWLINE);
         }
@@ -706,53 +1425,303 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
         EMIT(DEDENT);
       }
     }
-    if (valid[DEDENT] && indent < top) { POP(); EMIT(DEDENT); }
-    if (valid[NEWLINE] && indent == top) {
+    if (goes_on) return none;
+    if (valid[DEDENT] && indent < top && !fields) {
+      /* An operator continues a term in any column. */
+      if (!(entry & ITEMS_FLAG) && indent > 0) {
+        if (c == '<' || c == '|') {
+          advance(lexer);
+          const int32_t n = lexer->lookahead;
+          if (c == '<' ? n != '-' : n == '|' || n == '>') return LAYOUT_STOP;
+        } else if (is_infix_start(c) && c != ':' && c != ',' && c != '=') return none;
+      }
+      POP();
+      /* A term that ends in a block can't be continued by an argument, so the next line is the rest of the `let`. */
+      const uint32_t mark = !(entry & TERM_FLAG) ? enclosing_let(scanner, inner) : 0;
+      if (mark && c != '|' && find_alternatives(scanner, MAX_COLUMN) < mark) {
+        *array_get(&scanner->open, mark) = (*array_get(&scanner->open, mark) & ~MAX_COLUMN) | (indent < MAX_COLUMN ? indent : MAX_COLUMN - 1);
+      }
+      EMIT(DEDENT);
+    }
+  }
+  /* `{ x :=⏎  a⏎  y := b }` */
+  if (block && (entry & TERM_FLAG) && inner == scanner->open.size - 1 && indent == top && newline && valid[DEDENT] && !is_infix_start(c) && c != '<' && c != '/' && is_block(*array_get(&scanner->open, inner - 1))
+      && (*array_get(&scanner->open, inner - 1) & FIELDS_FLAGS) && column_of(*array_get(&scanner->open, inner - 1)) >= indent) {
+    char text[32];
+    if (is_id_first(c) || c == ID_BEGIN_ESCAPE) {
+      static const char *const words[] = {"let", "letI", "have", "haveI", "if", "match", "show", "suffices", "fun", "by", "do", "open", NULL};
+      look(lexer, text);
+      bool field = !is_one_of(text, words), value = false;
+      for (int n = 0, depth = 0; field && n < MAX_LOOKAHEAD && !lexer->eof(lexer) && lexer->lookahead != '\n'; n++) {
+        const int32_t d = look(lexer, text);
+        if (is_opener(d)) depth++;
+        else if (closer_kind(d) && depth-- == 0) break;
+        else if (depth == 0 && d == ':' && lexer->lookahead == '=') { value = true; break; }
+      }
+      if (field && value) { POP(); EMIT(DEDENT); }
+      return LAYOUT_STOP;
+    }
+    return none;
+  }
+  /* `let x :=⏎{ y := 1 }⏎z` */
+  if (block && (entry & TERM_FLAG) && indent == top && valid[DEDENT] && !is_infix_start(c) && c != '<' && c != '/') {
+    const uint32_t mark = enclosing_let(scanner, inner);
+    if (mark && column_of(*array_get(&scanner->open, mark)) >= indent) {
+      if (c >= 'a' && c <= 'z') READ_WORD();
+      if (!is_continuation_word(word)) { POP(); EMIT(DEDENT); }
+      return none;
+    }
+  }
+  /* `deriving` after the fields of `structure A where⏎  mk ::⏎    x : Nat` */
+  if (block && (entry & ITEMS_FLAG) && indent >= top && valid[DEDENT] && !valid[NEWLINE] && c == 'd') {
+    READ_WORD();
+    if (!strcmp(word, "deriving")) { POP(); EMIT(DEDENT); }
+  }
+  uint32_t let = scanner->open.size - 1;
+
+  /* The body doesn't have to be in the same column if it starts with something that isn't an argument. */
+  if (valid[NEWLINE] && !(block && indent == top) && (c == 'i' || c == 'l' || c == 'h' || c == 'm' || c == 's' || c == 'r')) {
+    static const char *const words[] = {"if", "let", "letI", "have", "haveI", "match", "show", "suffices", NULL};
+    READ_WORD();
+    /* In Lean, the items of a block don't have to be in the same column, so accept those that can't continue the last one. */
+    if (block && !(entry & (TERM_FLAG | FIELDS_FLAGS)) && indent > top && !first_step && (!strcmp(word, "let") || !strcmp(word, "if") || !strcmp(word, "have") || !strcmp(word, "return"))) NEXT_ITEM();
+    if (is_one_of(word, words)) while (let > inner && !is_let(*array_get(&scanner->open, let))) let--;
+    else let = inner;
+    if (let > inner) { scanner->open.size = let; scanner->item = item; EMIT(NEWLINE); }
+    let = scanner->open.size - 1;
+  }
+  while (let > inner && !is_block(*array_get(&scanner->open, let))
+      && !(is_let(*array_get(&scanner->open, let)) && (column_of(*array_get(&scanner->open, let)) == indent
+          || (column_of(*array_get(&scanner->open, let)) > indent && !is_done(*array_get(&scanner->open, let)) && *array_get(&scanner->open, let - 1) != bracket(K_IF))))) let--;
+  if (is_block(*array_get(&scanner->open, let))) let = inner;
+  if (block || let > inner) {
+    if (valid[NEWLINE] && (let > inner || (indent == top && !first_step))) {
       if (is_infix_start(c)) return none;
+      if (c == '/' && !comment && scan_comment_line(lexer)) return LAYOUT_TOKEN;
       if (c == '<') {
         advance(lexer);
         if (lexer->lookahead == '-') NEXT_ITEM();
         return LAYOUT_STOP;
       }
       if (c >= 'a' && c <= 'z') {
-        if (!word_read) scan_word(lexer, word);
+        READ_WORD();
         /* `where` can be in the column of the block before it, but isn't a part of it. */
-        if (!strcmp(word, "where") && valid[DEDENT]) { POP(); EMIT(DEDENT); }
-        if (is_continuation_word(word)) return LAYOUT_STOP;
+        if (block && valid[DEDENT] && is_declaration_word(word) && !(entry & (ITEMS_FLAG | TERM_FLAG))) { POP(); EMIT(DEDENT); }
+        const bool hint = !strncmp(word, "termination_by", 14) || !strcmp(word, "decreasing_by") || is_fixpoint_word(word);
+        if (block && valid[DEDENT] && (!strcmp(word, "where") || !strcmp(word, "deriving")
+            || (hint && !(entry & ITEMS_FLAG) && !(find_mark(scanner, K_REC) > inner)))) { POP(); EMIT(DEDENT); }
+        if (is_continuation_word(word) && !(let > inner && !strcmp(word, "do"))) return LAYOUT_STOP;
       }
+      if (let > inner) { scanner->open.size = let; scanner->item = item; EMIT(NEWLINE); }
+      if (entry & TERM_FLAG) goto opening; /* the term continues */
+      /* `exact⏎{ x := y }` */
+      if (valid[ARGUMENT_EXPECTED] && (c == 0x27e8 || c == '{')) goto opening;
       NEXT_ITEM();
     }
   }
 opening:
+
+  if (c == '.' && (valid[DOT] || valid[INACCESSIBLE_OPEN])) {
+    advance(lexer);
+    if (lexer->lookahead == '(' && valid[INACCESSIBLE_OPEN] && !comment) {
+      advance(lexer);
+      lexer->mark_end(lexer);
+      array_push(&scanner->open, bracket(K_PAREN));
+      EMIT(INACCESSIBLE_OPEN);
+    }
+    if (!valid[DOT]) return LAYOUT_STOP;
+    if (comment || (lexer->lookahead != ' ' && lexer->lookahead != ')' && lexer->lookahead != ']' && lexer->lookahead != ',')) return LAYOUT_STOP;
+    lexer->mark_end(lexer);
+    EMIT(DOT);
+  }
+  /* `by decide <| x`. Other tactics can have an argument that goes on with a `<|`. */
+  if (c == '<' && valid[TACTIC_NAME] && block && (entry & INLINE_FLAG) && valid[DEDENT]) {
+    advance(lexer);
+    if (lexer->lookahead != '|') return LAYOUT_STOP;
+    advance(lexer);
+    if (lexer->lookahead == '>') return LAYOUT_STOP;
+    POP();
+    EMIT(DEDENT);
+  }
+  if (c == '+' && entry == bracket(K_NEG_SUCC) && valid[NEG_SUCC_CLOSE]) {
+    advance(lexer);
+    while (is_space(lexer->lookahead)) advance(lexer);
+    if (lexer->lookahead != '1') return LAYOUT_STOP;
+    advance(lexer);
+    if (lexer->lookahead != ']') return LAYOUT_STOP;
+    advance(lexer);
+    if (comment) return LAYOUT_STOP;
+    lexer->mark_end(lexer);
+    POP();
+    EMIT(NEG_SUCC_CLOSE);
+  }
+  if (minus && lexer->lookahead == '[' && valid[NEG_SUCC_OPEN]) {
+    /* `-[n+1]` */
+    int32_t before = 0, last = 0;
+    char text[32];
+    advance(lexer);
+    if (comment) return LAYOUT_STOP;
+    lexer->mark_end(lexer);
+    for (int n = 0, depth = 0; n < MAX_LOOKAHEAD && !lexer->eof(lexer); n++) {
+      const int32_t d = lexer->lookahead;
+      look(lexer, text);
+      if (is_opener(d)) depth++;
+      else if (closer_kind(d) && depth-- == 0) {
+        if (before != '+' || last != '1') break;
+        array_push(&scanner->open, bracket(K_NEG_SUCC));
+        EMIT(NEG_SUCC_OPEN);
+      }
+      if (!is_space(d)) { before = last; last = d; }
+    }
+    return LAYOUT_STOP;
+  }
+  if (c == '%' && valid[PERCENT] && !space && !newline) {
+    advance(lexer);
+    if (!is_space(lexer->lookahead) && !is_closer(lexer->lookahead) && lexer->lookahead != ',') return LAYOUT_STOP;
+    lexer->mark_end(lexer);
+    EMIT(PERCENT);
+  }
+  if (valid[MESSAGE_START] && c != '%') {
+    char first[32];
+    const int32_t d = look(lexer, first);
+    if (is_opener(d)) skip_to_close(lexer);
+    while (!lexer->eof(lexer) && !is_space(lexer->lookahead)) advance(lexer);
+    while (is_space(lexer->lookahead)) advance(lexer);
+    if (lexer->lookahead == '"') array_push(&scanner->open, bracket(K_MESSAGE));
+    EMIT(MESSAGE_START);
+  }
+  if (c == '"' && valid[INTERPOLATION_QUOTE] && (valid[MESSAGE_EXPECTED] || *array_back(&scanner->open) == bracket(K_MESSAGE))) {
+    if (!valid[MESSAGE_EXPECTED]) scanner->open.size--;
+    advance(lexer);
+    if (comment) return LAYOUT_STOP;
+    lexer->mark_end(lexer);
+    while (!lexer->eof(lexer) && lexer->lookahead != '"') {
+      if (lexer->lookahead == '{') EMIT(INTERPOLATION_QUOTE);
+      if (lexer->lookahead == '\\') advance(lexer);
+      advance(lexer);
+    }
+    return LAYOUT_STOP;
+  }
+  if (valid[LET_START] && (c == 'l' || c == 'h' || c == 's' || c == 'a' || c == 'd')) {
+    static const char *const words[] = {"let", "letI", "let'", "let_fun", "let_delayed", "let_expr", "have", "haveI", "have'", "suffices",
+      "assert!", "debug_assert!", "dbg_trace", NULL};
+    READ_WORD();
+    if (is_one_of(word, words) && lexer->lookahead != '.') {
+      const uint32_t column = COLUMN();
+      push_mark(scanner, column, LET_FLAG);
+      EMIT(LET_START);
+    }
+  }
+  /* The index of an operator, if an operand follows: `M →ₗ[R] N`, but not `xs ++[x]` */
+  if (!space && !newline && ((c == '[' && valid[OP_LBRACKET]) || (c == 0x2045 && valid[OP_LLIE]))) {
+    advance(lexer);
+    lexer->mark_end(lexer);
+    if (skip_to_close(lexer) && lexer->lookahead == ' ') {
+      while (lexer->lookahead == ' ') advance(lexer);
+      const int32_t n = lexer->lookahead;
+      if (is_id_first(n) || is_opener(n) || is_digit_ascii(n) || n == ID_BEGIN_ESCAPE || n == '_' || n == '$' || n == '\n' || !is_infix_start(n)) {
+        array_push(&scanner->open, bracket(c == '[' ? K_BRACKET : K_LIE));
+        EMIT(c == '[' ? OP_LBRACKET : OP_LLIE);
+      }
+    }
+    return LAYOUT_STOP;
+  }
   /* Opening brackets */
   if (none == LAYOUT_NONE) {
     static const struct { int32_t c; uint8_t kind, token; } brackets[] = {
       {'(', K_PAREN, LPAREN}, {'[', K_BRACKET, LBRACKET}, {0x27e8, K_ANGLE, LANGLE}, {0x2039, K_GUILLEMET, LGUILLEMET},
       {0x27e6, K_QUOTIENT, LQUOTIENT},
-      {0x230a, K_FLOOR, LFLOOR}, {0x2308, K_CEIL, LCEIL}, {0x2045, K_LIE, LLIE}, {0x27ea, K_INNER, LINNER}, {0x2983, K_STRICT, LSTRICT}};
+      {0x230a, K_FLOOR, LFLOOR}, {0x2308, K_CEIL, LCEIL}, {0x2045, K_LIE, LLIE}, {0x27ea, K_INNER, LINNER}, {0x231c, K_CORNER, LCORNER}, {0x2983, K_STRICT, LSTRICT}};
     for (unsigned i = 0; i < sizeof brackets / sizeof *brackets; i++) if (c == brackets[i].c) {
       enum TokenType t = brackets[i].token;
       if (c == '(' && valid[IMMEDIATE_LPAREN] && !space) t = IMMEDIATE_LPAREN;
       if (c == '[' && valid[IMMEDIATE_LBRACKET] && !space) t = IMMEDIATE_LBRACKET;
-      if (!valid[t]) return none;
-      advance(lexer);
-      open_bracket(scanner, lexer, brackets[i].kind, t);
-      return LAYOUT_TOKEN;
-    }
-    if (c == '{' && (valid[LBRACE] || valid[LBRACES])) {
       advance(lexer);
       lexer->mark_end(lexer);
-      if (valid[LBRACES] && lexer->lookahead == '{') { advance(lexer); open_bracket(scanner, lexer, K_BRACES, LBRACES); return LAYOUT_TOKEN; }
-      if (!valid[LBRACE]) return LAYOUT_STOP;
-      open_bracket(scanner, lexer, K_BRACE, LBRACE);
-      return LAYOUT_TOKEN;
+      if (t == IMMEDIATE_LPAREN && valid[QUOTED_LPAREN] && (is_space(lexer->lookahead) || lexer->lookahead == '$' || lexer->lookahead == '@' || is_id_first(lexer->lookahead))) {
+        const enum QuotationKind q = quotation_kind(lexer);
+        array_push(&scanner->open, bracket(q == Q_COMMANDS ? K_QUOTATION : K_PAREN));
+        EMIT(q == Q_TOKENS ? QUOTED_LPAREN : IMMEDIATE_LPAREN);
+      }
+
+      if (t == IMMEDIATE_LPAREN && valid[QUOTED_LPAREN] && lexer->lookahead == '#') {
+        array_push(&scanner->open, bracket(K_PAREN));
+        advance(lexer);
+        EMIT(lexer->lookahead >= 'a' && lexer->lookahead <= 'z' ? QUOTED_LPAREN : IMMEDIATE_LPAREN);
+      }
+
+      if (t == LPAREN && valid[CONFIG_LPAREN] && at_config(lexer)) {
+        array_push(&scanner->open, bracket(K_PAREN));
+        EMIT(CONFIG_LPAREN);
+      }
+      if (c == '(' && t == LPAREN && valid[BINDER_LPAREN] && (!valid[LPAREN] || ((binders || !valid[DEDENT]) && at_binder(lexer, binders, !valid[NO_ARROW])))) t = BINDER_LPAREN;
+      if (c == '[' && t == LBRACKET && valid[BINDER_LBRACKET]
+          && (!valid[LBRACKET] || binders
+              || (lexer->lookahead >= 'A' && lexer->lookahead <= 'Z' && !has_comma(lexer) && at_arrow(lexer, true)))) t = BINDER_LBRACKET;
+      if (c == 0x2983 && valid[TRIPLE_OPEN] && (!valid[LSTRICT] || (valid[LPAREN] && !binders && !at_binder(lexer, false, true)))) t = TRIPLE_OPEN;
+      if (!valid[t]) return LAYOUT_STOP;
+      array_push(&scanner->open, bracket(brackets[i].kind));
+      EMIT(t);
+    }
+    if (c == '{' && (valid[LBRACE] || valid[LBRACES] || valid[BINDER_LBRACE])) {
+      advance(lexer);
+      lexer->mark_end(lexer);
+      if (valid[DO_LBRACE]) {
+        *array_get(&scanner->open, inner) |= BRACED_FLAGS;
+        array_push(&scanner->open, bracket(K_BRACE));
+        EMIT(DO_LBRACE);
+      }
+      if (valid[LBRACES] && lexer->lookahead == '{') {
+        advance(lexer);
+        lexer->mark_end(lexer);
+        if (!valid[LBRACE] || binders || at_binder(lexer, true, true)) { array_push(&scanner->open, bracket(K_BRACES)); EMIT(LBRACES); }
+        return LAYOUT_STOP;
+      }
+      enum TokenType t = valid[LBRACE] ? brace_kind(lexer, binders) : BINDER_LBRACE;
+      if (!valid[t]) t = LBRACE;
+      if (!valid[t]) return LAYOUT_STOP;
+      array_push(&scanner->open, bracket(K_BRACE));
+      EMIT(t);
     }
   }
+#undef COLUMN
+#undef READ_WORD
+#undef EMIT_WORD
 #undef EMIT
 #undef POP
 #undef NEXT_ITEM
 #undef CLOSE_ONE
   return none;
+}
+
+/* Read an antiquotation that stands for a name: `$x:ident`, `$(f x)?`, `$[$x],*`. */
+static bool scan_name_antiquotation(TSLexer *lexer) {
+  while (lexer->lookahead == '$') advance(lexer);
+  if (lexer->lookahead == '(' || lexer->lookahead == '[') {
+    advance(lexer);
+    if (!skip_to_close(lexer)) return false;
+  } else {
+    if (!is_id_first(lexer->lookahead)) return false;
+    while (is_id_rest(lexer->lookahead)) advance(lexer);
+  }
+  lexer->mark_end(lexer);
+  if (lexer->lookahead == ':') {
+    advance(lexer);
+    if (is_id_first(lexer->lookahead)) {
+      while (is_id_rest(lexer->lookahead) || lexer->lookahead == '.') advance(lexer);
+      lexer->mark_end(lexer);
+    }
+  }
+  const int32_t c = lexer->lookahead;
+  if (c == ',' || c == '|' || c == ';') {
+    advance(lexer);
+    if (lexer->lookahead == '*' || lexer->lookahead == '+') { advance(lexer); lexer->mark_end(lexer); }
+  } else if (c == '*' || c == '?' || c == '+') {
+    advance(lexer);
+    lexer->mark_end(lexer);
+  }
+  lexer->result_symbol = NAME_ANTIQUOT;
+  return true;
 }
 
 /* ---------- error recovery ------------------------------------------------ */
@@ -831,8 +1800,8 @@ static bool scan(struct Scanner *scanner, TSLexer *lexer,
   if (r == LAYOUT_TOKEN) return true;
   if (r == LAYOUT_STOP) return false;
   if (r == LAYOUT_COMMENT) return scan_comment(lexer, valid_symbols);
+  if (r == LAYOUT_RAW_STRING) return valid_symbols[RAW_STRING_LITERAL] && scan_raw_string_after_r(lexer);
   if (r == LAYOUT_WORD || r == LAYOUT_UNICODE_WORD) {
-    if (lexer->lookahead == '"' || lexer->lookahead == '#') return valid_symbols[RAW_STRING_LITERAL] && scan_raw_string_after_r(lexer);
     return valid_symbols[SCANNED_IDENT] && scan_identifier_continue(lexer, r == LAYOUT_UNICODE_WORD);
   }
 
@@ -855,22 +1824,15 @@ static bool scan(struct Scanner *scanner, TSLexer *lexer,
     return scan_comment(lexer, valid_symbols);
   }
 
-  /* `set x := v` binds a name, but `set` is also a function on states. */
-  if (lexer->lookahead == 's' && valid_symbols[SCANNED_IDENT]) {
+  if (lexer->lookahead == '$' && valid_symbols[NAME_ANTIQUOT]) {
+    if (!scan_name_antiquotation(lexer)) return false;
+    /* Only terms can start with a norm, but not patterns. */
+    if (!valid_symbols[LNORM] || valid_symbols[TERM_TACTIC] || valid_symbols[ALTERNATIVES_START]) return true;
+    /* `if $h : $c then` */
+    while (lexer->lookahead == ' ') advance(lexer);
+    if (lexer->lookahead != ':') return false;
     advance(lexer);
-    if (lexer->lookahead == 'e') {
-      advance(lexer);
-      if (lexer->lookahead == 't') {
-        advance(lexer);
-        if (lexer->lookahead == ' ') {
-          lexer->mark_end(lexer);
-          if (at_binding(lexer)) return false;
-          lexer->result_symbol = SCANNED_IDENT;
-          return true;
-        }
-      }
-    }
-    return scan_identifier_continue(lexer, false);
+    return lexer->lookahead == ' ';
   }
 
   /* `r` may start either a raw string or an identifier. */
