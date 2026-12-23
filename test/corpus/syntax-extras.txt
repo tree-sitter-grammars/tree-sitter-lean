@@ -60,7 +60,8 @@ Rest pattern
       scrutinee: (identifier)
       (match_alt
         pattern: (app
-          fn: (dot_ident name: (identifier))
+          fn: (dot_ident
+            name: (identifier))
           arg: (rest_pat))
         body: (num_lit)))))
 
@@ -156,7 +157,8 @@ App with fun arg
         fn: (identifier)
         arg: (paren
           (fun
-            (binders (identifier))
+            (binders
+              (identifier))
             body: (binary_op
               lhs: (identifier)
               rhs: (num_lit)))))
@@ -175,7 +177,8 @@ App with bare fun arg
     term: (app
       fn: (identifier)
       arg: (fun
-        (binders (identifier))
+        (binders
+          (identifier))
         body: (binary_op
           lhs: (identifier)
           rhs: (num_lit))))))
@@ -193,9 +196,8 @@ App with do arg
     term: (app
       fn: (identifier)
       arg: (do_block
-        inline: (app
-          fn: (identifier)
-          arg: (num_lit))))))
+        stmt: (return
+          (num_lit))))))
 
 ==============
 Anonymous structure literal
@@ -470,6 +472,7 @@ Less-than-and operator
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -484,6 +487,7 @@ Boolean equality
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -498,6 +502,7 @@ Times product
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -584,8 +589,10 @@ Lowercase true/false
 ---
 
 (module
-  (check term: (true_const))
-  (check term: (false_const)))
+  (check
+    term: (true_const))
+  (check
+    term: (false_const)))
 
 ==============
 Syntax quotation
@@ -664,6 +671,7 @@ Vsub operator
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -678,6 +686,7 @@ Substitution operator
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -726,6 +735,7 @@ Set builder
       type: (identifier)
       pred: (binary_op
         lhs: (identifier)
+        op: (operator)
         rhs: (num_lit)))))
 
 ==============
@@ -743,6 +753,7 @@ Subtype
       type: (identifier)
       pred: (binary_op
         lhs: (identifier)
+        op: (operator)
         rhs: (num_lit)))))
 
 ==============
@@ -1036,6 +1047,7 @@ Divides operator
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -1080,6 +1092,7 @@ Scalar multiplication
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -1095,10 +1108,10 @@ example : Nat := by exact 0; rfl
     (example
       type: (identifier)
       body: (by
-        inline: (app
+        stmt: (app
           fn: (identifier)
           arg: (num_lit))
-        inline: (identifier)))))
+        stmt: (identifier)))))
 
 ==============
 Postfix operator opposite
@@ -1111,7 +1124,8 @@ Postfix operator opposite
 (module
   (check
     term: (postfix_op
-      term: (identifier))))
+      term: (identifier)
+      op: (operator))))
 
 ==============
 Postfix operator inverse
@@ -1124,7 +1138,8 @@ Postfix operator inverse
 (module
   (check
     term: (postfix_op
-      term: (identifier))))
+      term: (identifier)
+      op: (operator))))
 
 ==============
 Cardinality prefix
@@ -1151,6 +1166,7 @@ Mathlib linear-map arrow
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -1165,6 +1181,7 @@ Tensor product operator
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -1192,6 +1209,7 @@ Sup operator
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -1206,6 +1224,7 @@ Inf operator
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -1307,6 +1326,7 @@ def f : F where
             lhs: (app
               fn: (identifier)
               arg: (identifier))
+            op: (operator)
             rhs: (identifier)))
         (struct_field
           name: (identifier)
@@ -1351,6 +1371,7 @@ Big-operator binder
 (module
   (check
     term: (big_op_binder
+      (operator)
       (binders
         (identifier))
       body: (app
@@ -1368,11 +1389,14 @@ Big-operator binder with membership constraint
 (module
   (check
     term: (big_op_binder
+      (operator)
       (binders
         (identifier))
-      (identifier)
+      rel: (operator)
+      bound: (identifier)
       body: (binary_op
         lhs: (identifier)
+        op: (operator)
         rhs: (identifier)))))
 
 ==============
@@ -1386,6 +1410,7 @@ Sum binder
 (module
   (check
     term: (big_op_binder
+      (operator)
       (binders
         (identifier))
       body: (app
@@ -1419,7 +1444,9 @@ class F where
         type: (binary_op
           lhs: (binary_op
             lhs: (identifier)
+            op: (operator)
             rhs: (identifier))
+          op: (operator)
           rhs: (identifier))))))
 
 ==============
@@ -1452,7 +1479,9 @@ Set builder without type
       pred: (binary_op
         lhs: (binary_op
           lhs: (identifier)
+          op: (operator)
           rhs: (identifier))
+        op: (operator)
         rhs: (identifier)))))
 
 ==============
@@ -1468,6 +1497,7 @@ Forall with membership
     term: (forall
       (binders
         (identifier))
+      rel: (operator)
       bound: (identifier)
       body: (app
         fn: (identifier)
@@ -1486,6 +1516,7 @@ Forall with non-equality
     term: (forall
       (binders
         (identifier))
+      rel: (operator)
       bound: (bot_const)
       body: (app
         fn: (identifier)
@@ -1503,6 +1534,7 @@ Heyting implication
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -1627,6 +1659,7 @@ Order embedding arrow
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -1641,6 +1674,7 @@ Long right arrow
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -1687,6 +1721,7 @@ Covby operator
   (check
     term: (binary_op
       lhs: (bot_const)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -1714,6 +1749,7 @@ Set cross product
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -1767,6 +1803,7 @@ PSigma type operator
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -1781,7 +1818,7 @@ example := by convert x <;> apply foo
   (declaration
     (example
       body: (by
-        inline: (binary_op
+        stmt: (binary_op
           lhs: (app
             fn: (identifier)
             arg: (identifier))
@@ -1878,6 +1915,7 @@ Image operator
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -1892,6 +1930,7 @@ Preimage operator
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -1948,12 +1987,13 @@ Infix notation declaration
 ---
 
 (module
-  (notation_decl_cmd
+  (declaration
     (attributes
       name: (identifier))
-    prec: (num_lit)
-    op: (str_lit)
-    target: (identifier)))
+    (notation_decl_cmd
+      prec: (num_lit)
+      op: (str_lit)
+      target: (identifier))))
 
 ==============
 Postfix notation declaration
@@ -1981,6 +2021,7 @@ Subset-like comparison operators
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -1995,6 +2036,7 @@ Approx equal operator
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -2041,7 +2083,8 @@ Explicit args mode on fun
   (check
     term: (explicit_mode
       term: (fun
-        (binders (identifier))
+        (binders
+          (identifier))
         body: (identifier)))))
 
 ==============
@@ -2110,6 +2153,7 @@ Forall with subset constraint
     term: (forall
       (binders
         (identifier))
+      rel: (operator)
       bound: (identifier)
       body: (app
         fn: (identifier)
@@ -2124,9 +2168,11 @@ scoped notation "⊥" => bot
 ---
 
 (module
-  (notation_decl_cmd
-    op: (str_lit)
-    target: (identifier)))
+  (declaration
+    (decl_modifiers)
+    (notation_decl_cmd
+      op: (str_lit)
+      target: (identifier))))
 
 ==============
 Scoped notation with namespace
@@ -2137,11 +2183,13 @@ scoped[Heyting] prefix:120 "∂ " => Coheyting.boundary
 ---
 
 (module
-  (notation_decl_cmd
-    namespace: (identifier)
-    prec: (num_lit)
-    op: (str_lit)
-    target: (identifier)))
+  (declaration
+    (decl_modifiers
+      namespace: (identifier))
+    (notation_decl_cmd
+      prec: (num_lit)
+      op: (str_lit)
+      target: (identifier))))
 
 ==============
 Boundary prefix operator
@@ -2168,6 +2216,7 @@ Category morphism composition
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -2182,6 +2231,7 @@ Functor arrow
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -2196,6 +2246,7 @@ Functor composition
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -2236,7 +2287,7 @@ Obtain pattern-bind
 (module
   (check
     term: (let
-      name: (anon_ctor_binder
+      (anon_ctor
         (identifier)
         (identifier))
       value: (identifier)
@@ -2267,16 +2318,13 @@ example := by rw [foo] at h ⊢
   (declaration
     (example
       body: (by
-        inline: (app
-          fn: (app
-            fn: (app
-              fn: (app
-                fn: (identifier)
-                arg: (list_lit
-                  (identifier)))
-              arg: (identifier))
-            arg: (identifier))
-          arg: (goal_const))))))
+        stmt: (tactic
+          tactic: (app
+            fn: (identifier)
+            arg: (list_lit
+              (identifier)))
+          (identifier)
+          (goal_const))))))
 
 ==============
 Suffices block
@@ -2350,11 +2398,16 @@ example := by
   (declaration
     (example
       body: (by
-        stmt: (tactic_case
-          name: (identifier)
-          arg: (identifier)
-          arg: (identifier)
-          arg: (identifier)
+        stmt: (tactic
+          tactic: (app
+            fn: (app
+              fn: (app
+                fn: (app
+                  fn: (identifier)
+                  arg: (identifier))
+                arg: (identifier))
+              arg: (identifier))
+            arg: (identifier))
           body: (app
             fn: (identifier)
             arg: (identifier)))))))
@@ -2394,6 +2447,7 @@ Direct sum operators
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -2408,6 +2462,7 @@ Lex sum operator
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -2422,6 +2477,7 @@ Lex pair operator
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -2436,6 +2492,7 @@ Pipe operator with have
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (have
         name: (identifier)
         value: (identifier)
@@ -2453,9 +2510,11 @@ example := by by_cases h : foo
   (declaration
     (example
       body: (by
-        inline: (by_cases
-          name: (identifier)
-          type: (identifier))))))
+        stmt: (tactic
+          tactic: (app
+            fn: (identifier)
+            arg: (identifier))
+          (identifier))))))
 
 ==============
 Subscript with proof
@@ -2533,7 +2592,6 @@ structure Task (α : Type u) where
         type: (identifier))
       (identifier)
       (identifier))))
-
 
 ==============
 Let rec with binders
@@ -2617,7 +2675,7 @@ where
       type: (app
         fn: (identifier)
         arg: (identifier))
-      body: (app
+      stmt: (app
         fn: (identifier)
         arg: (list_lit))
       (where_decls
@@ -2699,8 +2757,10 @@ example : Foo := by
     (example
       type: (identifier)
       body: (by
-        stmt: (induction
-          target: (identifier)
+        stmt: (tactic
+          tactic: (app
+            fn: (identifier)
+            arg: (identifier))
           (match_alt
             pattern: (identifier)
             body: (identifier))
@@ -2730,8 +2790,10 @@ example : Bar := by
     (example
       type: (identifier)
       body: (by
-        stmt: (induction
-          target: (identifier)
+        stmt: (tactic
+          tactic: (app
+            fn: (identifier)
+            arg: (identifier))
           (match_alt
             pattern: (identifier)
             body: (identifier))
@@ -2756,9 +2818,10 @@ example : Foo := by cases b <;> rfl
     (example
       type: (identifier)
       body: (by
-        inline: (binary_op
-          lhs: (induction
-            target: (identifier))
+        stmt: (binary_op
+          lhs: (app
+            fn: (identifier)
+            arg: (identifier))
           rhs: (identifier))))))
 
 ==============
@@ -2773,18 +2836,16 @@ syntax (name := intro) "intro" notFollowedBy("|") (ppSpace colGt term:max)* : ta
   (syntax_cmd
     value: (identifier)
     (str_lit)
-    (identifier)
-    (paren
+    (syntax_group
+      name: (identifier)
       (str_lit))
     (syntax_postfix
-      inner: (paren
-        (app
-          fn: (app
-            fn: (identifier)
-            arg: (identifier))
-          arg: (prec_annotated
-            name: (identifier)
-            prec: (identifier)))))
+      inner: (syntax_group
+        (identifier)
+        (identifier)
+        (prec_annotated
+          name: (identifier)
+          prec: (identifier))))
     category: (identifier)))
 
 ==============
@@ -2958,12 +3019,14 @@ theorem t (h : a ≍ b) : (x ::ᵣ xs).head = x := h
           name: (identifier)
           type: (binary_op
             lhs: (identifier)
+            op: (operator)
             rhs: (identifier))))
       type: (binary_op
         lhs: (proj
           term: (paren
             (binary_op
               lhs: (identifier)
+              op: (operator)
               rhs: (identifier)))
           field: (identifier))
         rhs: (identifier))
@@ -2987,6 +3050,7 @@ Typed anonymous-ctor binder in fun
             (identifier))
           type: (binary_op
             lhs: (identifier)
+            op: (operator)
             rhs: (identifier))))
       body: (binary_op
         lhs: (identifier)
@@ -3185,8 +3249,8 @@ Synth with a term
 ---
 
 (module
-  (assert_cmd
-    target: (app
+  (check
+    term: (app
       fn: (identifier)
       arg: (paren
         (app

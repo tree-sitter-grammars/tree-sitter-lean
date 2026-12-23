@@ -1,0 +1,238 @@
+====================
+Unclosed bracket in a proof
+====================
+
+theorem a : p := by
+  rw [foo
+
+theorem b : q := by
+  simp
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        stmt: (app
+          fn: (identifier)
+          arg: (list_lit
+            (identifier)
+            (MISSING "]"))))))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        stmt: (identifier)))))
+
+====================
+Unclosed binder
+====================
+
+theorem a (x : A) (y : B
+
+theorem b : q := rfl
+
+---
+
+(module
+  (ERROR
+    (identifier)
+    (explicit_binder
+      name: (identifier)
+      type: (identifier))
+    name: (identifier)
+    type: (identifier))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
+
+====================
+Unclosed binder after a longer signature
+====================
+
+lemma a (i : A) (j : B) (h : S.in
+
+lemma b : q := rfl
+
+---
+
+(module
+  (ERROR
+    (identifier)
+    (explicit_binder
+      name: (identifier)
+      type: (identifier))
+    (explicit_binder
+      name: (identifier)
+      type: (identifier))
+    name: (identifier)
+    type: (identifier))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
+
+====================
+Missing body
+====================
+
+theorem a : p :=
+
+theorem b : q := rfl
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier
+        (MISSING _plain_ident))))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
+
+====================
+Empty tactic block
+====================
+
+theorem a : p := by
+
+theorem b : q := rfl
+
+---
+
+(module
+  (ERROR
+    name: (identifier)
+    type: (identifier))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
+
+====================
+Unfinished do block
+====================
+
+def a := do
+  let x ←
+
+def b := 1
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do_block
+        stmt: (let
+          name: (identifier)
+          value: (identifier
+            (MISSING _plain_ident))))))
+  (declaration
+    (def
+      name: (identifier)
+      body: (num_lit))))
+
+====================
+Unclosed bracket in nested blocks
+====================
+
+theorem a : p := by
+  constructor
+  · intro x
+    · cases x
+      · simp [foo
+
+@[simp]
+theorem b : q := rfl
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        stmt: (identifier)
+        stmt: (cdot_block
+          stmt: (app
+            fn: (identifier)
+            arg: (identifier))
+          stmt: (cdot_block
+            stmt: (app
+              fn: (identifier)
+              arg: (identifier))
+            stmt: (cdot_block
+              stmt: (app
+                fn: (identifier)
+                arg: (list_lit
+                  (identifier)
+                  (MISSING "]")))))))))
+  (declaration
+    (attributes
+      name: (identifier))
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
+
+====================
+Unclosed attribute list
+====================
+
+@[simp
+theorem a : q := rfl
+
+theorem b : q := rfl
+
+---
+
+(module
+  (ERROR
+    (identifier))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier)))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
+
+====================
+Command keywords in other columns
+====================
+
+def a := f
+  open_ end' theorem.x
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (app
+        fn: (app
+          fn: (app
+            fn: (identifier)
+            arg: (identifier))
+          arg: (identifier))
+        arg: (identifier)))))

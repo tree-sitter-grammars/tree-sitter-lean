@@ -39,13 +39,14 @@
 (inductive name: (identifier) @local.definition.type)
 
 (field     name: (identifier) @local.definition.field)
-(ctor      name: (identifier) @local.definition.constructor)
-(ctor_alt  name: (identifier) @local.definition.constructor)
+(ctor      name: (identifier) @local.definition.function)
+(ctor_alt  name: (identifier) @local.definition.function)
 
 (namespace name: (identifier) @local.definition.namespace)
 
 (let     name: (identifier) @local.definition.var)
 (have    name: (identifier) @local.definition.var)
+(where_aux_def name: (identifier) @local.definition.function)
 (named_hole (identifier) @local.definition.var)
 
 (explicit_binder        name: (identifier) @local.definition.parameter)

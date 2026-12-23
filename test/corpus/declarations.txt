@@ -104,6 +104,7 @@ axiom em : ∀ p : Prop, p ∨ ¬ p
         type: (prop_const)
         body: (binary_op
           lhs: (identifier)
+          op: (operator)
           rhs: (unary_op
             rhs: (identifier)))))))
 
@@ -404,7 +405,11 @@ Interactive commands
 ---
 
 (module
-  (check term: (identifier))
-  (eval term: (identifier))
-  (print term: (identifier))
-  (reduce term: (identifier)))
+  (check
+    term: (identifier))
+  (eval
+    term: (identifier))
+  (print
+    term: (identifier))
+  (reduce
+    term: (identifier)))
