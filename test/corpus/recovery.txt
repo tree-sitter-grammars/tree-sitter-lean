@@ -113,9 +113,11 @@ theorem b : q := rfl
 ---
 
 (module
-  (ERROR
-    name: (identifier)
-    type: (identifier))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by)))
   (declaration
     (theorem
       name: (identifier)
@@ -236,3 +238,76 @@ def a := f
             arg: (identifier))
           arg: (identifier))
         arg: (identifier)))))
+
+====================
+Empty blocks in a block
+====================
+
+theorem a : p := by
+  constructor
+  · have : q := by
+  · simp
+
+def b := do
+  for x in xs do
+
+def c := do
+  try
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        stmt: (identifier)
+        stmt: (cdot_block
+          stmt: (have
+            type: (identifier)
+            value: (by)))
+        stmt: (cdot_block
+          stmt: (identifier)))))
+  (declaration
+    (def
+      name: (identifier)
+      body: (do_block
+        stmt: (for_in
+          name: (identifier)
+          range: (app
+            fn: (identifier)
+            arg: (do_block))))))
+  (declaration
+    (def
+      name: (identifier)
+      body: (do_block
+        stmt: (try)))))
+
+====================
+Unfinished code at the end of the file
+====================
+
+theorem a : p := by
+  cases x with
+  | zero => rw [foo,
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        stmt: (tactic
+          tactic: (app
+            fn: (identifier)
+            arg: (identifier))
+          (match_alt
+            pattern: (identifier)
+            body: (app
+              fn: (identifier)
+              arg: (list_lit
+                (identifier)
+                (MISSING "]")))))))))
