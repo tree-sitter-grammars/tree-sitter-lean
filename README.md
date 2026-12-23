@@ -82,7 +82,7 @@ commands there, too.
 
 ## State-count budget
 
-The generated `parser.c` is currently about 13 MB, with 4,400 states, and
+The generated `parser.c` is currently about 13 MB, with 4,500 states, and
 compiles to a library of 2.7 MB. Every context of a term (in parentheses,
 before `then`, in a block, …) would need its own copy of all term states,
 which more than doubled the size, and made it take 50 times as long to

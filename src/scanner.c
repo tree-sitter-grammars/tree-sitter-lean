@@ -40,7 +40,7 @@ enum TokenType {
   CLOSE,
   INDENT, ITEMS_START, DEDENT, NEWLINE, BLOCK_START, CALC_START, FIELDS_START, COMMAND_START, END_OF_FILE,
   IN_PAREN, IN_BRACKET, IN_BRACE, HEAD_START, HEAD_END, IF_START, IF_LET_START, TRY_START, LOOP_START, LET_SEMICOLON, LET_START, SIGNATURE_START, VALUE_START,
-  ALTERNATIVES_START, ALTERNATIVES_END, REC, NAME_START, PATTERN_START, NO_ARROW, BINDERS_START, BINDERS_END, MORE_BINDERS, ANTIQUOT_KIND, OP_LBRACKET, OP_LLIE, DO_LBRACE, INACCESSIBLE_OPEN, ARGUMENT_EXPECTED, BLOCK_NUMBER, TACTIC_NAME, MESSAGE_EXPECTED, MESSAGE_START, PATTERN_BAR, COMMAND_EXPECTED,
+  ALTERNATIVES_START, ALTERNATIVES_END, REC, NAME_START, PATTERN_START, NO_ARROW, BINDERS_START, BINDERS_END, MORE_BINDERS, ANTIQUOT_KIND, OP_LBRACKET, OP_LLIE, DO_LBRACE, INACCESSIBLE_OPEN, TERM_EXPECTED, ARGUMENT_EXPECTED, BLOCK_NUMBER, TACTIC_NAME, MESSAGE_EXPECTED, MESSAGE_START, PATTERN_BAR, COMMAND_EXPECTED,
   ELSE, ELSE_IF, LOOP_DO, GIVEN, SPECIFICATION_NAME, ELSE_BAR, DOT, INTERPOLATION_QUOTE, PERCENT, TERM_TACTIC, INDUCTION_TACTIC, BLOCK_TACTIC,
   UNCLOSED, MISSING_CLOSE, ABANDONED_ITEM, ABANDONED_COMMAND, NEVER, ERROR_SENTINEL,
 };
@@ -948,7 +948,8 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
   /* So does the end of the file (see below for why this is one by one). */
   if (eof && in_code) {
     if (nested) CLOSE_ONE();
-    if (valid[END_OF_FILE]) EMIT(END_OF_FILE);
+    /* If something is still missing, the parser can insert it before this token, like before a command. */
+    if (valid[END_OF_FILE] || !valid[COMMAND_START]) EMIT(END_OF_FILE);
   }
   bool word_read = false, ascii = true;
 #define READ_WORD() do { \
@@ -1858,6 +1859,20 @@ static bool scan(struct Scanner *scanner, TSLexer *lexer,
                  const bool *valid_symbols) {
   /* All tokens are valid during error recovery. */
   if (valid_symbols[ERROR_SENTINEL]) return scan_recovery(scanner, lexer);
+
+  /*
+   * After a `:` or `:=`, the grammar allows that there is no term, so that unfinished code isn't an error. But if there
+   * is anything that can be a term, it is one, so hide the tokens that could end the declaration instead. (The scanner
+   * returns those before the next command and at the end of the file even if they aren't valid.)
+   */
+  bool valid[ERROR_SENTINEL + 1];
+  if (valid_symbols[TERM_EXPECTED]) {
+    static const uint8_t ends[] = {CLOSE, UNCLOSED, BINDERS_END, INTERPOLATION_QUOTE, NEG_SUCC_CLOSE, NEWLINE, DEDENT, ALTERNATIVES_END,
+      VALUE_START, COMMAND_START, END_OF_FILE, ELSE, ELSE_IF, LOOP_DO, ELSE_BAR, SPECIFICATION_NAME, GIVEN};
+    memcpy(valid, valid_symbols, sizeof valid);
+    for (unsigned i = 0; i < sizeof ends; i++) valid[ends[i]] = false;
+    valid_symbols = valid;
+  }
 
   enum LayoutResult r = scan_layout(scanner, lexer, valid_symbols);
   if (r == LAYOUT_TOKEN) return true;
