@@ -82,8 +82,8 @@ commands there, too.
 
 ## State-count budget
 
-The generated `parser.c` is currently about 15 MB, with 4,400 states, and
-compiles to a library of 3.5 MB. Every context of a term (in parentheses,
+The generated `parser.c` is currently about 13 MB, with 4,400 states, and
+compiles to a library of 2.7 MB. Every context of a term (in parentheses,
 before `then`, in a block, …) would need its own copy of all term states,
 which more than doubled the size, and made it take 50 times as long to
 generate.
@@ -94,6 +94,12 @@ used. This is explained in `grammar.js` under "Follow sets". If the number
 of states goes up a lot after a change, there is probably a term, an
 argument, or a list of binders in a new context where fewer tokens are
 valid. CI fails if there are more than 5,000 states.
+
+States with more than 64 valid symbols have a full row in the parse table,
+which is most of the size. Every token and every rule is a column of it.
+That's why tokens that are valid in the same places are a single one where
+the tree doesn't have to tell them apart (`one_token`), and why small rules
+are inlined.
 
 The grammar also keeps the vocabulary of tactics generic to avoid more
 states.
