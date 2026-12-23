@@ -4,21 +4,19 @@
   (def)
   (theorem)
   (example)
-  (abbrev)
   (instance)
   (axiom)
   (opaque)
-  (constant)
   (structure)
   (inductive)
-  (where_aux_def)
+  (local_definition)
   (fun)
   (forall)
   (exists)
-  (match_alt)
+  (alternative)
   (by)
-  (do_block)
-  (cdot_block)
+  (do)
+  (tactic_block)
 ] @local.scope
 
 ; Definitions
@@ -27,17 +25,13 @@
     name: (identifier) @local.definition.function)
   (theorem
     name: (identifier) @local.definition.function)
-  (abbrev
-    name: (identifier) @local.definition.function)
   (opaque
-    name: (identifier) @local.definition.function)
-  (constant
     name: (identifier) @local.definition.function)
   (axiom
     name: (identifier) @local.definition.function)
   (instance
     name: (identifier) @local.definition.function)
-  (where_aux_def
+  (local_definition
     name: (identifier) @local.definition.function)
 ]
   (#set! definition.function.scope "parent"))
@@ -50,12 +44,8 @@
 ]
   (#set! definition.type.scope "parent"))
 
-[
-  (ctor
-    name: (identifier) @local.definition.function)
-  (ctor_alt
-    name: (identifier) @local.definition.function)
-]
+(constructor
+  name: (identifier) @local.definition.function)
 
 (field
   name: (identifier) @local.definition.field)
@@ -83,10 +73,12 @@
     name: (identifier) @local.definition.parameter)
   (instance_binder
     name: (identifier) @local.definition.parameter)
-  (anon_ctor_binder
-    (identifier) @local.definition.parameter)
-  (tuple_binder
-    (identifier) @local.definition.parameter)
+  (binders
+    (anonymous_constructor
+      (identifier) @local.definition.parameter))
+  (binders
+    (tuple
+      (identifier) @local.definition.parameter))
 ]
 
 ; References

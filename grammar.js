@@ -1,8 +1,8 @@
 /// <reference types="tree-sitter-cli/dsl" />
 // Precedences as declared in Init/Prelude.lean, Init/Notation.lean and Mathlib.
 const PREC = {
-  pipe: 1, alt: 18, iff: 20, arrow: 25, or: 30, and: 35, not: 40, cmp: 50, bind: 55, seq: 60, add: 65,
-  cons: 67, sup: 68, inf: 69, mul: 70, smul: 73, neg: 75, pow: 80, comp: 90, prefix: 100, app: 110, proj: 120,
+  pipe: 1, alt: 18, iff: 20, arrow: 25, or: 30, bool_xor: 33, and: 35, not: 40, cmp: 50, range: 51, bind: 55, xor: 58, seq: 60, add: 65,
+  cons: 67, sup: 68, inf: 69, mul: 70, smul: 73, neg: 75, pow: 80, comp: 90, prefix: 100, app: 110, max: 120,
   follow: -100, // see "Follow sets"
 };
 const sep1 = (rule, sep) => seq(rule, repeat(seq(sep, rule)));
@@ -15,37 +15,57 @@ const re = s => new RegExp(s);
 // [associativity, precedence, operators needed as literals elsewhere, operator-only token]
 const BINARY = [
   ['right', PREC.pipe, ['$'], ['<|']],
-  ['left', PREC.pipe, ['<;>'], ['|>']],
+  ['left', PREC.pipe, [], ['|>']],
   ['right', PREC.alt, ['<|>'], []],
   ['right', PREC.iff, ['↔'], ['<->', '⇔']],
-  ['right', PREC.arrow, ['→', '->'], [re(`→[${S}+*o⋆]+`), re(`[⟶↪↠⥤≌⟹⇨⇀⟷⊸⟿↝][${S}+*o]*`), re(`≃[${S}+*o]+`)]],
-  ['right', PREC.or, [], ['∨', '\\/', '<||>', re(`[⊕⊻][${S}']*`)]],
+  ['right', PREC.arrow, [], [re(`⊢[${S}]+`), re(`⊣⊢[${S}]*`)]],
+  ['right', PREC.arrow, ['→', '->'], [re(`→[${S}+*o⋆]+`), re(`[⟶↪↠⥤≌⟹⇀⟷⊸⟿↝][${S}+*o]*`), re(`≃[${S}+*o]+`)]],
+  ['right', PREC.or, [], ['∨', '\\/', '<||>', re(`∨[${S}]+`), re(`[⊕⊻][${S}']*`)]],
   ['left', PREC.or, ['||'], []],
-  ['right', PREC.and, [], ['∧', '/\\', '<&&>', '⊼', re(`×[${S}']*`)]],
+  ['left', PREC.bool_xor, [], ['^^']],
+  ['right', PREC.and, ['×', "×'"], ['∧', '/\\', '<&&>', '⊼', re(`∧[${S}]+`), re(`×[${S}']*[${S}]`)]],
   ['left', PREC.and, ['&&'], []],
-  ['right', PREC.bind, [], ['>>=', '=<<', '>=>', '<=<']],
-  ['left', PREC.seq, [], ['>>', '<<', '<*>', '*>', '<*', '|||', '^^^', '&&&', '^^', '...', '...=', '<...', '<...=']],
+  ['left', PREC.range, [], ['...', '...<', '...=', '<...', '<...<', '<...=']],
+  ['left', PREC.bind, [], ['>>=']],
+  ['right', PREC.bind, [], ['=<<', '>=>', '<=<']],
+  ['left', PREC.bind, [], ['|||']],
+  ['left', PREC.xor, [], ['^^^']],
+  ['left', PREC.seq, [], ['<<', '<*>', '*>', '<*', '&&&']],
+  ['right', PREC.seq, [], ['>>', re(`⇨[${S}]*`)]],
   ['left', PREC.add, ['+', '-', '↾'], ['++', '∪', re(`[+][${S}]+`), re(`-[${S}]+`), re(`[∆⊞△⇂][${S}]*`)]],
   ['right', PREC.cons, ['::'], [re(`::[${S}]+`)]],
   ['left', PREC.sup, [], ['⊔']],
   ['left', PREC.inf, [], ['⊓']],
   ['left', PREC.mul, ['*', '%', '∂'], ['/', '\\', '∩', '↓∩', '＼', '／', re(`[*/%][${S}]+`), re(`[⊗∗⋆⬝⊛⊠⊙◫⨯⧸∙⨳⋊⋉≀⊚◁▷⊡∔⊟⊘⊖⋄⊎][${S}']*`)]],
-  ['right', PREC.smul, [], [re(`[•▸][${S}]*`)]],
-  ['right', PREC.pow, [], [re(`\\^[${S}]*`), '<<<', '>>>']],
-  ['right', PREC.comp, [], [re(`''[${S}]*`), re(`⁻¹'[${S}]*`), re(`[∘≫⋙≪][${S}≫']*`), '<$>', '<&>']],
+  ['right', PREC.smul, [], [re(`•[${S}]*`)]],
+  ['right', PREC.neg, [], [re(`▸[${S}]*`)]],
+  ['left', PREC.neg, [], ['<<<', '>>>']],
+  ['right', PREC.pow, [], [re(`\\^[${S}]*`)]],
+  ['right', PREC.comp, [], [re(`''[${S}]*`), re(`⁻¹'[${S}]*`), re(`[∘≫⋙≪][${S}≫']*`)]],
+  ['right', PREC.prefix, [], ['<$>', '<&>']],
 ];
 
+// Only these can have an index, like in `M →ₗ[R] N`, since each needs its own states.
+const INDEXED = [PREC.arrow, PREC.mul, PREC.comp];
+const hasIndex = ([assoc, p, , toks]) => INDEXED.includes(p) && toks.length > 0;
+// Not a rule of its own, since that would lose the precedence
+const operand = ($, p = PREC.max) => choice($._op_term, $._lead_term, ...(p > PREC.arrow ? [seq($._no_arrow, $._never)] : []));
+// The list shares its states with the others from the second element on.
+const terms = $ => optional(seq($._term, optional(choice($._more_terms, ','))));
 const oneOf = rules => rules.length === 1 ? rules[0] : choice(...rules);
 
 // The scanner keeps track of brackets, so it reads them as well. All closing ones are the same token.
 const BRACKETS = {
   '(': ['paren', ')'], '[': ['bracket', ']'], '{': ['brace', '}'], '{{': ['braces', '}}'], '⦃': ['strict', '⦄'],
   '⟨': ['angle', '⟩'], '‹': ['guillemet', '›'], '⟦': ['quotient', '⟧'], '⌊': ['floor', '⌋'], '⌈': ['ceil', '⌉'],
-  '⁅': ['lie', '⁆'], '⟪': ['inner', '⟫'], '‖': ['norm', '‖'],
+  '⁅': ['lie', '⁆'], '⟪': ['inner', '⟫'], '⌜': ['corner', '⌝'], '‖': ['norm', '‖'],
 };
-const open = ($, bracket) => alias($[`_l${BRACKETS[bracket][0]}`], bracket);
-const close = ($, bracket) => $[`_r${Object.values(BRACKETS).find(b => b[1] === bracket)[0]}`];
-const enclosed = ($, bracket, ...rules) => seq(open($, bracket), ...rules, close($, BRACKETS[bracket][1]));
+const close = ($, bracket) => $[`_r${BRACKETS[bracket][0]}`];
+// Not a rule of its own, for when what comes next is lexed differently
+const close_here = ($, bracket) => choice(alias($._close, BRACKETS[bracket][1]), seq($._unclosed, alias($._missing_close, BRACKETS[bracket][1])));
+const enclosed = ($, bracket, ...rules) => seq(alias($[`_l${BRACKETS[bracket][0]}`], bracket), ...rules, close($, bracket));
+// The bracket of a binder, or of something else that a term can't start with
+const bound = ($, bracket, ...rules) => seq(alias($[`_binder_l${BRACKETS[bracket][0]}`], bracket), ...rules, close($, bracket));
 
 // If a bracket isn't closed, the scanner returns `_unclosed`. Nothing matches after that, so that error
 // recovery has to insert the closing bracket as a missing one.
@@ -77,58 +97,113 @@ const dead_end = ($, rule) => alias(rule, $.hole);
 
 // Tokens after a complete term, a list of binders, …
 const END = $ => [
-  $._close, $._unclosed, $._newline, $._dedent, $._command_start, $._end_of_file,
-  ',', ';', ':', ':=', '←', '<-', '|', '//', '=>', '↦', 'then', 'else', 'with', 'from', 'generalizing', 'where',
-  'deriving', 'extends', 'termination_by', 'termination_by?', 'decreasing_by', 'catch', 'finally',
+  $._close, $._unclosed, $._binders_end, $._interpolation_quote, alias($._neg_succ_close, '+1]'), alias($._triple_open, '⦃'), $._newline, $._dedent, $._alternatives_end, $._value_start, $._command_start, $._end_of_file, $._else, $._else_if, $._loop_do, $._else_bar,
+  ',', ';', alias($._let_semicolon, ';'), ':', ':=', '←', '<-', '|', '//', '=>', '↦', '<;>', 'then', 'else', 'with', 'from', 'generalizing', 'where', 'using', 'using!',
+  'in', 'at', 'deriving', 'extends', 'termination_by', 'termination_by?', 'decreasing_by', 'finally',
+  'partial_fixpoint', 'coinductive_fixpoint', 'inductive_fixpoint',
 ];
-
-// The clauses of tactics that can also follow the body of a `=>`
-const CLAUSE = ['using', 'in', 'at'];
 
 // Tokens that continue a term
 const CONTINUATION = $ => [
-  ...BINARY.map((_, i) => $[`_bin${i}`]), '|>.', $._cmp_op,
-  token.immediate('.'), token.immediate('.{'), $._immediate_lbracket, alias($._postfix_tok, $.operator),
+  ...BINARY.map((_, i) => $[`_bin${i}`]), '|>.', $._cmp_op, 'matches', $._postfix_range,
 ];
 
 // Tokens that start an argument
 const ARGUMENT = $ => [
-  $._plain_ident, $._scanned_ident, $.num_lit, $.scientific_lit, $.raw_string, '\'', '"', '`', '``', $._interp_open,
-  '_', '?_', '?', '·', '.', '..', '@', 'λ_', '∞', 'Type', 'Prop', 'Sort', 'True', 'true', 'False', 'false', 'sorry', 'admit',
-  '⊥', '⊤', '∅', '⊢', '↥', '↑', '↓', '⇑', '√', '⋃₀', '⋂₀', '#', '￢', '~~~', '@&', '↿', '⅟', '*...', '*...=',
-  $._lparen, $._lbracket, $._lbrace, $._langle, $._lguillemet, $._lquotient, $._lfloor, $._lceil, $._llie, $._linner,
-  $._lnorm, alias($._array_open, '#['), $._antiquot_ident, $._antiquot_open, $._antiquot_obrack,
+  $._plain_ident, $._scanned_ident, $.number, $.float, $.raw_string, '\'', '"', '`', '``', $._interp_open,
+  $._dot, '¬', '!', '_', '?_', '?', '·', '.', '..', '@', 'λ_', '∞', 'Type', 'Prop', 'Sort', 'sorry', '⋯',
+  alias($._neg_succ_open, '-['), '⊥', '⊤', '∅', '⊢', '↥', '↑', '↓', '⇑', '⋃₀', '⋂₀', '#', '￢', '↿', '⅟', '*...', '*...<', '*...=', '*...*',
+  $._lparen, $._lbracket, $._lbrace, $._fields_lbrace, $._update_lbrace, $._langle, $._lguillemet, $._lquotient, $._lfloor, $._lceil,
+  '↧', alias($._inaccessible_open, '.('),   $._llie, $._linner, $._lcorner, $._lnorm, '✓', alias($._array_open, '#['), $._antiquot_ident, $._antiquot_open, $._antiquot_obrack,
 ];
 
 // Tokens that start a term which extends as far as possible
 const LEAD = $ => [
-  'fun', 'λ', 'let', 'letI', 'set', 'let_fun', 'have', 'haveI', "have'", 'suffices', 'show', 'obtain', 'if', 'bif', 'match',
-  '∀', 'forall', 'Π', '∃', 'exists', 'Σ', "Σ'", alias($._big_op, $.operator), 'by', 'do', 'for', 'try', 'return', 'calc', '¬', '!',
+  'fun', 'λ', '⇓', '⇓?', $._let_start, 'show', 'if', 'bif', 'match', 'match_expr',
+  '∀', 'forall', 'Π', '∃', 'exists', 'Σ', "Σ'", alias($._big_op, $.operator), 'by', 'by?', 'do', 'do←', 'do<-', 'for', 'while', 'unless', 'try', 'return',
+  'calc', 'open', 'set_option', $._prefix_keyword, 'throwError', 'panic!', 'dbg_trace', 'throwErrorAt', $._trace, 'unsafe', 'private', '@&', '~~~', '√',
+  $._binder_lparen, $._binder_lbracket, $._binder_lbrace, $._lbraces, $._lstrict,
 ];
+
+// Every token that can follow a name or binder
+const ANY = $ => [
+  ...END($), ...CONTINUATION($), ...ARGUMENT($), ...LEAD($), '&', '::', 'for', '%', $._more_binders,
+];
+
+/*
+ * When tree-sitter recovers from an error, it only looks back 16 entries on the stack of the parser. If the
+ * start of the command is further away than that, the rest of the file is one big error. That's why everything
+ * in front of a body (`fun x =>`, `if a then`, …) is a rule of its own (`_*_head`), which is a single entry.
+ */
+
+/*
+ * Blocks of terms, `do` elements, and tactics. All three have their own versions of `let`, `if`, `match`, …,
+ * which only differ in what their branches are and in whether there is a rest that belongs to them.
+ */
+const KINDS = ['term', 'do', 'tactic'];
+const by_kind = rules => Object.fromEntries(KINDS.flatMap(kind =>
+  Object.entries(rules(kind, name => `_${kind}_${name}`)).map(([name, rule]) => [`_${kind}_${name}`, rule])));
 
 export default grammar({
   name: 'lean',
 
   externals: $ => [
     $._scanned_ident, $.block_comment, $.doc_comment, $.module_doc_comment, $.raw_string,
+    $._name_antiquot, // `$x:ident`, `$(…)` as a single token, in place of a name
     // Brackets
     $._lparen, $._lbracket, $._lbrace, $._lbraces, $._lstrict, $._langle, $._lguillemet, $._lquotient,
-    $._lfloor, $._lceil, $._llie, $._linner, $._lnorm,
+    $._lfloor, $._lceil, $._llie, $._linner, $._lcorner, $._lnorm,
     $._immediate_lparen, $._immediate_lbracket,
+    $._triple_open,   // `⦃P⦄ x ⦃Q⦄`
+    $._neg_succ_open, $._neg_succ_close, // `-[n+1]`
+    $._quoted_lparen, // `` `($[…]? def) ``
+    $._binder_lparen, $._binder_lbracket, $._binder_lbrace, // `(x : α) → …`
+    $._config_lparen, // `(priority := high)`
+    $._fields_lbrace, $._update_lbrace, // `{ x := 1 }`, `{ s with x := 1 }`
     $._close,
     // Blocks and commands. These tokens are empty.
-    $._indent,       // a deeper line starts a block
+    $._indent,       // a deeper line starts a term
+    $._items_start,  // a deeper line starts a list of items
     $._dedent,       // ends either kind of block
     $._newline,      // next item of the enclosing block
     $._block_start,  // a block whose column is that of the next token, on this line or a later one
-    $._fields_start, // like `_block_start`, after `{`/`with` if a `field := value` follows
-    $._brace_start,  // after any other `{`
+    $._calc_start,   // the same for the steps of a `calc`; its first step doesn't have to be in the column of the others
+    $._fields_start, // the same for the fields after `{` or `with`
     $._command_start,
     $._end_of_file,  // after the last command
     // Empty tokens that only tell the scanner where the parser is
     $._in_paren, $._in_bracket, $._in_brace, // after a bracket that is a part of another token, like `@[`
     $._head_start, $._head_end, // of a quantifier or `match`, where a `,` doesn't belong to anything around it
-    $._command_expected, // never returned: a command can follow without a `_command_start`
+    $._if_start, $._if_let_start, $._try_start, $._loop_start, // after `if`, `try`, and `for`
+    $._let_semicolon,           // the `;` after a `let` in a term
+    $._let_start,               // before a `let` in a term, whose rest can be on the next line
+    $._signature_start, $._value_start, // after the name of a declaration, and before its value
+    $._alternatives_start,      // before the first `|`
+    $._alternatives_end,        // before a `|` that belongs to something else
+    $._rec,                     // the `rec` of `let rec`
+    $._name_start, $._pattern_start, // what follows a `let`
+    $._no_arrow,                // never returned: an operand, so `(b : β)` in it isn't a part of `(b : β) → γ`
+    $._binders_start, $._binders_end, // around the binders of a `fun` or quantifier, which can be patterns
+    $._more_binders,            // never returned: after a binder, there can be more of them
+    $._antiquot_kind,           // never returned: after `$x`, there can be a `:kind`
+    $._op_lbracket, $._op_llie, // the index of an operator
+    $._do_lbrace,               // `do { x; y }`
+    $._inaccessible_open,       // `.(x)`
+    $._argument_expected,       // never returned: after the name of a tactic like `exact`
+    $._block_number,            // never returned: before the block of a tactic, there can be a number
+    $._tactic_name,             // never returned: after the name of a tactic that can have alternatives
+    $._message_expected,        // never returned: a string here can have `{…}` in it
+    $._message_start,           // before the first argument of `throwErrorAt`
+    $._pattern_bar,             // never returned: a `|` that belongs to a pattern
+    $._command_expected,        // never returned: a command can follow without a `_command_start`
+    // Keywords whose meaning depends on what is open
+    $._else, $._else_if, // the `else` in `else if`, where the `if` isn't the start of a block
+    $._loop_do,  // the `do` of a loop
+    $._else_bar, // the `|` in `let some x := e | return`
+    $._dot,      // a `.` that stands for an argument, like in `(. < .)`
+    $._interpolation_quote,
+    $._percent,  // the end of a name like `decl_name%`
+    $._term_tactic, $._induction_tactic, $._block_tactic, // the names of tactics whose argument is a term, or a tactic block
     // Error recovery
     $._unclosed,          // in place of a closing bracket
     $._missing_close,     // never returned, see `close`
@@ -137,381 +212,575 @@ export default grammar({
     $._never,             // never returned, see "Follow sets"
     $.error_sentinel,
   ],
-  extras: $ => [/[ \t\r\n]/, $.line_comment, $.block_comment, $.doc_comment, $.module_doc_comment],
+  extras: $ => [/[ \t\r\n]/, $.line_comment, $.block_comment, $.doc_comment, $.module_doc_comment, $.token_antiquotation],
   word: $ => $._plain_ident,
-  conflicts: $ => [
-    [$.public_section, $._decl_prefix],
-    [$.struct_field, $._term_atom],
-    [$._term_atom, $._binder_ident],
-  ],
 
   rules: {
-    module: $ => seq(optional($.moduleTk), optional($.prelude), repeat($.import), optional($._commands)),
+    module: $ => seq(optional('module'), optional('prelude'), repeat($.import), optional($._commands)),
     _commands: $ => seq(repeat1(seq($._command_start, choice($._command, seq($._abandoned_command, optional($._command))))), $._end_of_file),
-    moduleTk: _ => 'module',
-    prelude: _ => 'prelude',
-    import: $ => seq(optional($.public), optional($.meta), 'import', optional($.all), field('name', $.identifier)),
-    public: _ => 'public', meta: _ => 'meta', all: _ => 'all',
+    import: $ => seq(optional('public'), optional('meta'), 'import', optional('all'), field('name', $.identifier)),
 
     /* ===== commands ===== */
     _command: $ => choice(
-      $.check, $.eval, $.print, $.reduce, $.namespace, $.section, $.public_section, $.end, $.variable, $.universe,
-      $.open, $.export, $.set_option, $.deriving_cmd, $.assert_cmd, $.decl_doc_cmd, $.grind_pattern_cmd,
-      $.register_cmd, $.unif_hint_cmd, $.declare_syntax_cat_cmd, $.mutual, $.declaration, $._modifiable_cmd,
+      $._quotable_command, $.hash_command, $.mutual, $.variable, $.universe, $.open, $.export, $.set_option,
+      $.deriving_command, alias($._custom_declaration, $.declaration),
     ),
-    // Commands that can also carry attributes and modifiers.
-    _modifiable_cmd: $ => choice(
-      $.alias_cmd, $.initialize, $.attribute_cmd, $.notation_decl_cmd, $.syntax_cmd, $.macro_cmd, $.macro_rules_cmd, $.elab_rules_cmd,
-    ),
+    _quotable_command: $ => choice($.declaration, $.namespace, $.section, $.end, $.attribute_command, dead_end($, $._quotable_follow)),
+    _quotable_follow: $ => follow($, $._quotable_command, $._command_start, $._end_of_file, $._close, $._unclosed),
+    _in: $ => seq('in', field('body', choice($._command, $._antiquotation))),
+    // `#check`, `#eval`, …
+    hash_command: $ => prec.right(seq(field('name', alias($._hash_name, $.identifier)),
+      optional(choice(field('argument', $._body), seq(alias($._print, $.identifier), field('argument', $._arg)))), optional($._in))),
+    _hash_name: _ => token(/#[a-z][a-zA-Z_]*[!?]?/),
+    _print: _ => choice('axioms', 'equations', 'eqns', 'instances', 'sig', 'raw'),
+    namespace: $ => seq('namespace', field('name', $._name)),
+    section: $ => prec.right(seq(optional($._prefix), 'section', optional(field('name', $.identifier)))),
+    end: $ => prec.right(seq('end', optional(field('name', $._name)))),
     mutual: _ => 'mutual',
-    declare_syntax_cat_cmd: $ => seq('declare_syntax_cat', field('name', $.identifier),
-      optional(enclosed($, '(', 'behavior', ':=', field('behavior', $.identifier)))),
-    register_cmd: $ => prec.right(seq(
-      choice('register_builtin_option', 'register_option', 'register_error_explanation'),
-      field('name', $.identifier), optional($._type_spec),
-      optional(choice(seq(':=', field('value', $._term)), $.struct_lit)))),
-    unif_hint_cmd: $ => prec.right(seq('unif_hint', optional(field('name', $.identifier)), repeat($._bracketed_binder),
-      'where', sep0($._term, choice(',', ';')))),
-    assert_cmd: $ => prec.right(seq(
-      choice('assert_not_exists', 'assert_not_imported', 'assert_exists', 'check_assertions', '#exit', '#version'),
-      repeat(field('target', $.identifier)))),
-    decl_doc_cmd: $ => prec.right(seq(
-      choice('add_decl_doc', 'library_note', 'recommended_spelling', 'initialize_simps_projections', 'to_dual_insert_cast', 'to_dual_insert_cast_fun'),
-      field('name', choice($.identifier, $.str_lit)), repeat(field('arg', $._arg)),
-      repeat(seq(field('clause', choice('=>', 'for', 'in', ':=')), field('rhs', $._arg))))),
-    grind_pattern_cmd: $ => seq('grind_pattern', field('name', $.identifier), '=>', sep1(field('pattern', $._term), ',')),
-    alias_cmd: $ => seq('alias', field('name', $._arg), ':=', field('value', $._term)),
-
-    _prec_ann: $ => seq(token.immediate(':'), field('prec', choice($.num_lit, $.identifier))),
-    notation_decl_cmd: $ => seq(
-      choice('infix', 'infixl', 'infixr', 'prefix', 'postfix', 'notation', 'notation3'),
-      optional($._prec_ann), repeat($._named_attr), repeat1(field('op', $._syntax_item)), '=>', field('target', $._term)),
-    macro_rules_cmd: $ => prec.right(seq('macro_rules', optional($._prec_ann), repeat($._named_attr), $._match_alts)),
-    elab_rules_cmd: $ => prec.right(seq('elab_rules', repeat($._named_attr), optional(seq(':', field('category', $.identifier))), $._match_alts)),
-    macro_cmd: $ => seq(choice('macro', 'elab'), optional($._prec_ann), repeat($._named_attr), repeat($._syntax_item),
-      ':', field('category', $.identifier), optional(seq('<=', $.identifier)), '=>', field('body', $._body)),
-    syntax_cmd: $ => prec.right(seq('syntax', optional($._prec_ann), repeat($._named_attr), choice(
-      seq(field('name', $.identifier), ':=', repeat1($._syntax_item)),
-      seq(repeat1($._syntax_item), ':', field('category', $.identifier))))),
-    // The `syntax` DSL has its own small vocabulary; it doesn't need terms.
-    _syntax_item: $ => choice($._syntax_atom, $.syntax_postfix, $.syntax_alt),
-    _syntax_atom: $ => choice($.str_lit, $.nonreserved_atom, $.identifier, $.prec_annotated, $.syntax_group),
-    syntax_group: $ => prec.right(seq(choice(open($, '('), seq(field('name', $.identifier), alias($._immediate_lparen, '('))), sep1(repeat1($._syntax_item), choice(',', '=>')), close($, ')'))),
-    syntax_postfix: $ => prec.left(seq(field('inner', $._syntax_atom),
-      field('op', choice(...['*', '?', '+', ',*', ',+', ',*,?', ',+,?'].map(x => token.immediate(x)))))),
-    syntax_alt: $ => prec.right(seq(field('lhs', choice($._syntax_atom, $.syntax_postfix)), '<|>', field('rhs', $._syntax_item))),
-    nonreserved_atom: $ => seq('&', field('lit', $.str_lit)),
-
-    deriving_cmd: $ => seq('deriving', optional('noncomputable'), 'instance', sep1(field('class', $.identifier), ','), 'for', sep1(field('target', $.identifier), ',')),
-    _in_cmd: $ => seq('in', field('body', $._command)),
-    set_option: $ => prec.right(seq('set_option', field('name', $.identifier),
-      field('value', choice($.identifier, $.num_lit, $.str_lit, $.true_const, $.false_const)), optional($._in_cmd))),
-    attribute_cmd: $ => prec.right(seq('attribute', open($, '['), sep1($._attr_instance, ','), close($, ']'), repeat1(field('target', $.identifier)), optional($._in_cmd))),
-    initialize: $ => prec.right(seq(choice('initialize', 'builtin_initialize'),
-      optional(seq(field('name', $._binder_ident), choice($._assign_op, seq($._type_spec, choice(':=', '←'))))), $._body)),
-    public_section: $ => prec.right(seq(optional($.attributes), $.public, optional($.meta), optional($.decl_modifiers), 'section', optional(field('name', $.identifier)))),
-    check: $ => seq(choice('#check', '#check_failure', '#synth'), field('term', $._term)),
-    eval: $ => seq('#eval', field('term', $._body)),
-    print: $ => seq(choice('#print', '#print_axioms'), field('term', $._term)),
-    reduce: $ => seq('#reduce', field('term', $._term)),
-    namespace: $ => seq(optional($.decl_modifiers), 'namespace', field('name', $.identifier)),
-    section: $ => prec.right(seq(optional($.attributes), optional($.decl_modifiers), 'section', optional(field('name', $.identifier)))),
-    end: $ => prec.right(seq('end', optional(field('name', $.identifier)))),
-    variable: $ => prec.right(seq(choice('variable', 'omit', 'include'), $._binder_list, optional($._in_cmd))),
+    variable: $ => prec.right(seq(choice('variable', 'omit', 'include'), $._binders, optional($._in))),
     universe: $ => prec.right(seq(choice('universe', 'universes'), repeat1(field('name', $.identifier)))),
-    open: $ => prec.right(seq('open', $._open_decl, optional($._in_cmd))),
-    _open_decl: $ => prec.right(choice(
-      seq(field('namespace', $.identifier), open($, '('), repeat1(field('only', $.identifier)), close($, ')')),
+    open: $ => prec.right(seq($._open, optional($._in))),
+    _open: $ => prec.right(seq('open', choice(
+      $._antiquotation,
+      seq(field('namespace', $.identifier), enclosed($, '(', repeat1(field('only', $.identifier)))),
       seq('scoped', repeat1(field('scoped', $.identifier))),
       seq(repeat1(field('namespace', $.identifier)), optional(choice(
         seq('hiding', repeat1(field('hiding', $.identifier))),
-        seq('renaming', sep1(seq($.identifier, choice('→', '->'), $.identifier), ','))))))),
-    export: $ => seq('export', field('namespace', $.identifier), open($, '('), repeat1(field('only', $.identifier)), close($, ')')),
+        seq('renaming', sep1($.renaming, ',')))))))),
+    renaming: $ => seq(field('name', $.identifier), choice('→', '->'), field('new_name', $.identifier)),
+    export: $ => seq('export', field('namespace', $.identifier), enclosed($, '(', repeat1(field('only', $.identifier)))),
+    set_option: $ => prec.right(seq($._set_option, optional($._in))),
+    _set_option: $ => seq('set_option', field('name', $.identifier), field('value', choice($.identifier, $.number, $.string))),
+    attribute_command: $ => prec.right(seq('attribute', enclosed($, '[', sep1($.attribute, ',')), repeat1(field('target', $._name)), optional($._in))),
+    deriving_command: $ => seq('deriving', optional('noncomputable'), 'instance', sep1(field('class', $._arg), ','), 'for', sep1(field('target', $._name), ',')),
 
     /* ----- declarations ----- */
-    declaration: $ => choice($._decl, seq($._decl_prefix, choice($._decl, $._modifiable_cmd))),
-    _decl: $ => choice($._command_expected, $.def, $.theorem, $.example, $.abbrev, $.instance, $.axiom, $.opaque, $.constant, $.structure, $.inductive),
-    _decl_prefix: $ => choice(
-      seq($.attributes, optional($._visibility_mods), optional($.decl_modifiers)),
-      seq($._visibility_mods, optional($.decl_modifiers)),
-      $.decl_modifiers),
-    _visibility_mods: $ => repeat1(choice($.public, $.meta)),
-    decl_modifiers: $ => repeat1(choice('noncomputable', 'partial', 'nonrec', 'private', 'protected', 'unsafe', 'local',
+    declaration: $ => seq(optional($._prefix), choice(
+      $._command_expected, $.def, $.theorem, $.example, $.instance, $.axiom, $.opaque, $.structure, $.class_abbreviation, $.inductive, $.alias,
+      $.initialize, $.notation, $.syntax_definition, $.macro, $.macro_rules, $.elab, $.elab_rules, $.syntax_category, $.simproc,
+      $.unification_hint, $.grind_pattern)),
+    _custom_declaration: $ => seq(optional($._prefix), $.custom_command),
+    _prefix: $ => choice(seq($.attributes, optional($.modifiers)), $.modifiers),
+    // In places where `local` can be a name
+    _item_prefix: $ => choice(seq($.attributes, optional(alias($._item_modifiers, $.modifiers))), alias($._item_modifiers, $.modifiers)),
+    _item_modifiers: $ => repeat1($._modifier),
+    _modifier: _ => choice('public', 'private', 'protected', 'meta', 'noncomputable', 'partial', 'nonrec', 'unsafe'),
+    modifiers: $ => repeat1(choice($._modifier, 'local',
       prec.right(seq('scoped', optional(enclosed($, '[', field('namespace', $.identifier))))))),
-    attributes: $ => seq('@[', $._in_bracket, sep1($._attr_instance, ','), close($, ']')),
-    _attr_instance: $ => seq(optional(choice('scoped', 'local')), $._attribute),
-    _attribute: $ => seq(field('name', choice($.identifier, alias(seq('-', $.identifier), $.unary_op))), repeat(field('arg', choice(
-      $._arg, alias($._attr_unary, $.unary_op), '+', '%', '=', prec(-1, '←'), '→', '↔', prec(-1, '.'))))),
-    _attr_unary: $ => prec.right(1, seq(field('op', choice('-', '←')), field('rhs', $._arg))),
+    attributes: $ => seq('@[', $._in_bracket, sep1($.attribute, ','), close($, '[')),
+    attribute: $ => seq(optional(choice('scoped', 'local')), optional('-'), field('name', choice($.identifier, $._antiquotation)), repeat($._any)),
 
-    _universe_list: $ => seq(token.immediate('.{'), $._in_brace, sep1(field('level', $._term), ','), close($, '}')),
-    _decl_head: $ => prec.right(seq(field('name', $.identifier), optional($._universe_list), optional($._binders))),
-    _sig: $ => prec.right(seq($._decl_head, optional($._type_spec))),
-    def: $ => prec.right(seq('def', $._sig, $._val)),
-    abbrev: $ => prec.right(seq('abbrev', $._sig, $._val)),
-    theorem: $ => prec.right(seq(choice('theorem', 'lemma'), $._sig, $._val)),
-    example: $ => prec.right(seq('example', optional($._binders), optional($._type_spec), $._val)),
-    _named_attr: $ => enclosed($, '(', field('attr', choice('priority', 'name', 'kind')), ':=', field('value', $._term)),
-    instance: $ => prec.right(seq('instance', repeat($._named_attr), choice($._sig, seq(repeat($._bracketed_binder), $._type_spec)), $._val)),
-    axiom: $ => seq('axiom', $._decl_head, $._type_spec),
-    opaque: $ => prec.right(seq('opaque', $._sig, optional($._val))),
-    constant: $ => prec.right(seq('constant', $._sig, optional($._val))),
-    _parents: $ => prec.right(choice($._type_spec, seq(optional($._type_spec), $._extends_clause))),
-    structure: $ => prec.right(seq(choice('structure', 'class'), $._decl_head, optional($._parents), optional($._structure_body), optional($._deriving_clause))),
-    _structure_body: $ => prec.right(seq('where', optional(choice(
-      $.field,
-      seq($._indent, choice(
-        seq($.ctor, optional(seq(optional($._newline), sep1(choice($.field, $._abandoned_item), $._newline)))),
-        sep1(choice($.field, $._abandoned_item), $._newline)), optional($._deriving_clause), $._dedent))))),
-    _inductive_kw: _ => choice('inductive', 'coinductive', seq('class', 'inductive')),
-    _inductive_body: $ => prec.right(choice(seq(choice('where', ':='), repeat($.ctor_alt)), repeat1($.ctor_alt))),
-    inductive: $ => prec.right(seq($._inductive_kw, $._decl_head, optional($._parents), optional($._inductive_body), optional($._deriving_clause))),
-    _extends_clause: $ => seq('extends', sep1(seq($._term, optional($._type_spec)), ',')),
-    ctor: $ => seq(optional($.decl_modifiers), field('name', $.identifier), '::'),
-    _field_sig: $ => prec.right(seq(field('name', $._binder_ident), optional($._binders), optional($._type_spec),
-      optional(field('default', seq(':=', $._body))))),
-    field: $ => choice(seq(optional($.attributes), optional($.decl_modifiers), $._field_sig),
-      enclosed($, '(', $._field_sig), enclosed($, '[', $._field_sig), enclosed($, '{', $._field_sig)),
-    ctor_alt: $ => prec.right(seq('|', optional($.attributes), optional($.decl_modifiers), field('name', $.identifier), optional($._binders), optional($._type_spec))),
-    _deriving_clause: $ => prec.right(seq('deriving', sep1($.identifier, ','))),
+    // Something whose syntax we don't know
+    _any: $ => choice(field('argument', $._arg), alias($._any_op, $.operator)),
+    _any_op: $ => choice('+', '-', '*', '%', '→', '↔', '←', prec(-1, '↓'), prec(-1, '↑'), '!', '<|>', '&&', '||', $._cmp_op),
 
-    _decl_val: $ => prec.right(seq(
-      choice(seq(':=', field('body', $._body)), $._match_alts, $.where_struct),
-      optional($.where_decls), repeat(choice($.termination_by, $.decreasing_by)), optional($._deriving_clause))),
-    _val: $ => choice($._decl_val, dead_end($, $._val_follow)),
-    _val_follow: $ => follow($, $._decl_val, $._newline, $._dedent, $._command_start, $._end_of_file),
-    termination_by: $ => prec.right(seq(choice('termination_by', 'termination_by?'), optional('structural'), sep0($._term, ','), optional(seq('=>', $._term)))),
-    decreasing_by: $ => seq('decreasing_by', $._block_body),
-    _type_spec: $ => field('type', seq(':', $._term)),
-    where_struct: $ => prec.right(seq('where', optional(choice('...', alias($._where_field, $.struct_field),
-      seq($._indent, sep1(choice(alias($._where_field, $.struct_field), $._abandoned_item), $._newline), $._dedent))))),
-    _where_field: $ => prec.right(seq(optional($.attributes), field('name', $.identifier), optional($._binders), optional($._type_spec),
-      optional(choice(seq(':=', field('value', $._body)), $._match_alts)))),
-    where_decls: $ => seq('where', choice($.where_aux_def, seq($._indent, sep1(choice($.where_aux_def, $._abandoned_item), $._newline), $._dedent))),
-    where_aux_def: $ => prec.right(seq(optional($.attributes), optional($.decl_modifiers), $._sig,
-      $._val)),
+    _antiquotation: $ => alias($._name_antiquot, $.antiquotation),
+    _name: $ => prec(1, choice($.identifier, $._antiquotation)),
+    _type: $ => choice(seq(':', field('type', $._term)), dead_end($, $._type_follow)),
+    _type_follow: $ => follow($, $._type, $._after_end, '<|>', '..', $._cmp_op, '∂', 'do', 'do←', 'do<-'),
+
+    _universes: $ => seq(token.immediate('.{'), $._in_brace, sep1(field('universe', $._universe), ','), close($, '{')),
+    _signature: $ => choice(prec.right(seq(field('name', $._name), $._signature_start, optional($._universes), optional(field('binders', $.binders)), optional($._type))), dead_end($, $._signature_follow)),
+    _signature_follow: $ => follow($, $._signature, $._after_end, '<|>', '..'),
+    // Without a value, or with one that isn't a term
+    _plain_signature: $ => choice(prec.right(seq(field('name', $._name), optional($._universes), optional(field('binders', $.binders)), optional($._type))), dead_end($, $._plain_signature_follow)),
+    _plain_signature_follow: $ => follow($, $._plain_signature, $._after_end, '<|>', '..'),
+    // `(priority := high)`
+    config: $ => seq(alias($._config_lparen, '('), field('name', $.identifier), ':=', field('value', $._config_value), close($, '(')),
+    _config_value: $ => choice($.identifier, $.number, $._antiquotation, alias($._priority, $.binary_operation)),
+    _priority: $ => prec.left(seq(field('left', $._config_value), field('operator', choice('+', '-')), field('right', $._config_value))),
+    _term_config: $ => seq(alias($._config_lparen, '('), field('name', $.identifier), ':=', field('value', $._term), close($, '(')),
+
+    def: $ => prec.right(seq(choice('def', 'abbrev'), $._signature, $._value, optional($._deriving))),
+    theorem: $ => prec.right(seq(choice('theorem', 'lemma'), $._signature, $._value)),
+    example: $ => prec.right(seq('example', $._signature_start, optional(field('binders', $.binders)), optional($._type), $._value)),
+    instance: $ => prec.right(seq('instance', $._instance_head, $._value)),
+    _instance_head: $ => seq($._signature_start, repeat($.config), optional(seq(field('name', $._name), optional($._universes))), optional(field('binders', $.binders)), $._type),
+    axiom: $ => seq('axiom', $._plain_signature),
+    opaque: $ => prec.right(seq('opaque', $._signature, optional($._value))),
+    alias: $ => seq('alias', field('name', choice($._name, $.anonymous_constructor)), ':=', field('value', $._term)),
+
+    _value: $ => choice($._declaration_value, dead_end($, $._value_follow)),
+    _value_follow: $ => follow($, $._declaration_value, $._after_end, '<|>', '..'),
+    _value_sign: $ => seq($._value_start, ':='),
+    _declaration_value: $ => prec.right(seq(
+      choice(seq($._value_sign, field('body', $._body)), seq($._value_start, choice($._term_alternatives, $.where_fields))),
+      repeat(choice($.where_declarations, $.termination_by, $.decreasing_by, $.fixpoint)))),
+    termination_by: $ => prec.right(seq(choice('termination_by', 'termination_by?'), optional('structural'),
+      optional($._measure))),
+    _measure: $ => prec.right(choice(field('measure', $._term), seq(field('binders', $._term), '=>', field('measure', $._term)))),
+    decreasing_by: $ => prec.right(seq('decreasing_by', optional(field('body', $._tactic_block)))),
+    fixpoint: $ => prec.right(seq(choice('partial_fixpoint', 'coinductive_fixpoint', 'inductive_fixpoint'), optional(seq('monotonicity', $._term)))),
+    _deriving: $ => prec.right(seq('deriving', sep1(seq(optional($.attributes), field('deriving', $._term)), ','))),
+
+    // `where x := 1 …`
+    where_fields: $ => prec.right(seq('where', optional(choice(
+      alias($._where_field, $.field_assignment), seq($._items_start, sep1(choice(alias($._where_field, $.field_assignment), $._abandoned_item), choice(';', $._newline)), $._dedent))))),
+    _where_field: $ => prec.right(seq(optional($.attributes), $._signature, optional(seq($._value_start, choice($._assigned, $._term_alternatives))))),
+    where_declarations: $ => prec.right(seq('where', optional(choice($.local_definition, seq($._items_start, sep1(choice($.local_definition, $._abandoned_item), $._newline), $._dedent))),
+      optional(seq('finally', optional($._tactic_block))))),
+    local_definition: $ => prec.right(seq(optional($._prefix), $._signature, $._value)),
+
+    structure: $ => prec.right(seq(choice('structure', 'class', 'configuration'), $._plain_signature, optional($._extends), optional($._structure_body), optional($._deriving))),
+    class_abbreviation: $ => prec.right(seq('class', 'abbrev', $._plain_signature, ':=', sep1(field('class', $._term), ','))),
+    _extends: $ => seq('extends', sep1(seq(optional(prec(1, seq($.identifier, ':'))), field('extends', $._term)), ','), optional($._type)),
+    _structure_body: $ => prec.right(seq(choice('where', ':='), optional(choice(
+      $._fields_line,
+      seq(alias($._structure_constructor, $.constructor), $._fields_line),
+      seq(alias($._structure_constructor, $.constructor), optional(seq($._items_start, sep0(choice($._fields_line, $._abandoned_item), $._newline), $._dedent))),
+      seq($._items_start, choice(
+        seq(alias($._structure_constructor, $.constructor), optional(choice(
+          $._fields_line,
+          seq($._newline, sep0(choice($._fields_line, $._abandoned_item), $._newline)),
+          seq($._items_start, sep0(choice($._fields_line, $._abandoned_item), $._newline), $._dedent)))),
+        sep0(choice($._fields_line, $._abandoned_item), $._newline)), $._dedent))))),
+    // `(x : A) (y : B)`
+    _fields_line: $ => prec.right(seq($.field, repeat(alias($._bracketed_field, $.field)))),
+    _bracketed_field: $ => choice(bound($, '(', $._field), bound($, '[', $._field), bound($, '{', $._field)),
+    _structure_constructor: $ => seq(optional($._item_prefix), field('name', $.identifier), '::'),
+    _field: $ => prec.right(seq(repeat1(field('name', $._binder_ident)), optional(field('binders', alias($._field_binders, $.binders))), optional($._type),
+      optional(seq(':=', field('default', $._body))))),
+    field: $ => prec.right(seq(optional($._item_prefix), choice($._field, $._bracketed_field))),
+    inductive: $ => prec.right(seq(choice('inductive', 'coinductive', seq('class', 'inductive')), $._plain_signature,
+      optional(seq(choice('where', ':='), repeat($._antiquotation))), repeat($.constructor), optional($.computed_fields), optional($._deriving))),
+    constructor: $ => prec.right(seq('|', optional($._item_prefix), $._plain_signature)),
+    computed_fields: $ => seq('with', $._items_start, sep1(alias($._where_field, $.field), $._newline), $._dedent),
+
+    initialize: $ => prec.right(seq(choice('initialize', 'builtin_initialize'), optional(seq($._name_start, field('name', $.identifier), $._type, choice('←', '<-'))), field('body', $._do_block))),
+    grind_pattern: $ => prec.right(seq('grind_pattern', optional(enclosed($, '[', $.identifier)), field('name', $.identifier), '=>', sep1(field('pattern', $._term), ','),
+      optional(seq('where', $._items_start, sep1(choice($._term, alias($._grind_constraint, $.keyword_application)), choice(';', $._newline)), $._dedent)))),
+    _grind_constraint: $ => seq(field('name', alias(choice('guard', 'check'), $.identifier)), field('argument', $._term)),
+    unification_hint: $ => prec.right(seq('unif_hint', optional(field('name', $._name)), optional(field('binders', $.binders)),
+      'where', sep0($._term, choice(',', ';')))),
+    simproc: $ => seq($._simproc_head, bound($, '(', field('pattern', $._term)), ':=', field('body', $._body)),
+    _simproc_head: $ => seq(choice(...['', 'd', 'cbv_', 'builtin_', 'builtin_d', 'builtin_cbv_'].flatMap(x => [`${x}simproc`, `${x}simproc_decl`])),
+      optional(choice('↓', '↑')), optional(enclosed($, '[', sep1($.identifier, ','))), field('name', $._name)),
+    // A command that is defined in Lean, or that we don't know
+    custom_command: $ => choice(
+      prec.right(seq(field('name', $.identifier), repeat(choice($._any, ',', '|', 'in', 'for', 'at', 'with', 'by', 'from', '@', alias($._bin22_tok, $.operator))), optional($._type),
+        optional(choice(seq(choice(':=', '=>'), field('body', $._body)), $.where_fields, field('body', $.do))))),
+      seq(field('name', alias(choice('run_cmd', 'run_elab', 'run_meta'), $.identifier)), field('body', $._do_block))),
+
+    /* ----- syntax ----- */
+    _precedence: $ => seq(token.immediate(':'), field('precedence', $._level)),
+    _level: $ => choice($.number, $.identifier, $._antiquotation),
+    notation: $ => seq(field('kind', choice('infix', 'infixl', 'infixr', 'prefix', 'postfix', 'notation', 'notation3')),
+      optional($._precedence), repeat($.config), repeat1(field('item', $._syntax_item)), choice('=>', '↦'), field('body', $._term)),
+    // (not just `syntax`: node-tree-sitter has a class for every node, and `SyntaxNode` is one of its own)
+    syntax_definition: $ => prec.right(seq('syntax', optional($._precedence), repeat($.config), choice(
+      seq(field('name', $.identifier), ':=', repeat1(field('item', $._syntax_item))),
+      seq(repeat1(field('item', $._syntax_item)), $._category)))),
+    _category: $ => seq(':', field('category', $._name)),
+    syntax_category: $ => seq('declare_syntax_cat', field('name', $.identifier), optional($.config)),
+    macro: $ => seq('macro', $._macro_head, $._arrow_body),
+    elab: $ => seq('elab', $._macro_head, optional($._expected_type), $._arrow_body),
+    _macro_head: $ => seq(optional($._precedence), repeat($.config), repeat(field('item', $._syntax_item)), $._category),
+    _expected_type: $ => seq('<=', field('expected_type', $.identifier)),
+    macro_rules: $ => prec.right(seq('macro_rules', repeat($.config), $._term_alternatives)),
+    elab_rules: $ => prec.right(seq('elab_rules', repeat($.config), optional(seq($._category, optional($._expected_type))), $._term_alternatives)),
+    _syntax_item: $ => choice($._syntax_atom, $.syntax_repetition, $.syntax_choice),
+    _syntax_atom: $ => choice($.string, $.nonreserved_symbol, $.identifier, $._antiquotation, $.syntax_binding, $.syntax_group),
+    syntax_group: $ => prec.right(seq(choice(alias($._lparen, '('), seq(field('name', $.identifier), alias($._immediate_lparen, '('))),
+      sep1(repeat1($._syntax_item), choice(',', '=>', ':=')), close($, '('))),
+    // `x:term`, `term:max`, `x:(…)`, `a:50`
+    syntax_binding: $ => prec.right(seq(field('name', $.identifier), token.immediate(':'), field('syntax', choice($._level, $.string, $.nonreserved_symbol, $.syntax_group, alias($._repeated_group, $.syntax_repetition))), optional(seq($._precedence, repeat($._repetition_op))))),
+    _repeated_group: $ => prec.right(1, seq(choice($.identifier, $.syntax_group), repeat1($._repetition_op))),
+    _repetition_op: $ => alias(choice(...['*', '?', '+', ',*', ',+', ',*,?', ',+,?'].map(x => token.immediate(x)), '?'), $.operator),
+    syntax_repetition: $ => prec.left(seq($._syntax_atom, repeat1($._repetition_op))),
+    syntax_choice: $ => prec.right(seq(choice($._syntax_atom, $.syntax_repetition), '<|>', $._syntax_item)),
+    nonreserved_symbol: $ => seq(choice('&', '!'), choice($.string, $.identifier, $.syntax_group)),
 
     /* ===== binders ===== */
-    _binders: $ => prec.right(alias($._binder_list, $.binders)),
-    _binder_list: $ => prec.right(repeat1($._binder)),
-    _binder: $ => choice($._pattern_ident, $._bracketed_binder, dead_end($, $._binder_follow)),
-    _binder_follow: $ => follow($, $._binder, ...END($), ...CLAUSE, '<|>', '.', '_', $._plain_ident, $._scanned_ident,
-      $._lparen, $._lbracket, $._lbrace, $._lbraces, $._lstrict, $._langle),
-    _pattern_ident: $ => choice($._binder_ident, $.tuple_binder, $.anon_ctor_binder, $.dot_ident),
-    tuple_binder: $ => enclosed($, '(', $._pattern_ident, ',', sep1($._pattern_ident, ',')),
-    anon_ctor_binder: $ => enclosed($, '⟨', sep0(seq($._pattern_ident, optional($._type_spec)), ',')),
-    _binder_ident: $ => choice($.identifier, $.hole),
-    _bracketed_binder: $ => choice($.explicit_binder, $.implicit_binder, $.strict_implicit_binder, $.instance_binder),
-    explicit_binder: $ => enclosed($, '(', choice(repeat1(field('name', $._binder_ident)), field('name', $.anon_ctor_binder)),
-      optional($._type_spec), optional(field('default', seq(':=', $._term)))),
-    implicit_binder: $ => enclosed($, '{', repeat1(field('name', $._binder_ident)), optional($._type_spec), optional(seq(':=', $._term))),
-    strict_implicit_binder: $ => choice(enclosed($, '⦃', $._strict_implicit_names), enclosed($, '{{', $._strict_implicit_names)),
-    _strict_implicit_names: $ => seq(repeat1(field('name', $._binder_ident)), optional($._type_spec)),
-    instance_binder: $ => enclosed($, '[', optional(prec(1, seq(field('name', $.identifier), ':'))), field('type', $._term)),
+    _binder_ident: $ => choice($.identifier, $.hole, $._antiquotation),
+    binders: $ => $._binders,
+    _binders: $ => choice(prec.right(repeat1($._binder)), dead_end($, $._binders_follow)),
+    _binders_follow: $ => follow($, $._binders, $._after_end, '<|>', '..'),
+    _binder: $ => choice($._binder_ident, $._bracketed_binder, dead_end($, $._binder_follow)),
+    _binder_follow: $ => follow($, $._binder, $._after_end, $._plain_ident, $._scanned_ident, '_', $._name_antiquot,
+      $._binder_lparen, $._binder_lbracket, $._binder_lbrace, $._lbraces, $._lstrict),
+    _bracketed_binders: $ => prec.right(repeat1($._bracketed_binder)),
+    _field_binders: $ => prec.right(seq($._bracketed_binder, repeat($._binder))),
+    _bracketed_follow: $ => follow($, $._bracketed_binder, ...ANY($)),
+    _bracketed_binder: $ => choice(dead_end($, $._bracketed_follow), $.explicit_binder, $.implicit_binder, $.strict_implicit_binder, $.instance_binder),
+    _binder_names: $ => repeat1(field('name', $._binder_ident)),
+    explicit_binder: $ => bound($, '(', $._binder_names, optional($._type), optional($._default)),
+    _default: $ => seq(':=', field('default', $._term)),
+    implicit_binder: $ => bound($, '{', $._binder_names, optional($._type), optional($._default)),
+    strict_implicit_binder: $ => choice(enclosed($, '⦃', $._binder_names, optional($._type)), enclosed($, '{{', $._binder_names, optional($._type))),
+    instance_binder: $ => bound($, '[', optional(prec(1, seq(field('name', $.identifier), ':'))), field('type', $._term)),
+    // Binders of `fun` and quantifiers can also be patterns.
+    _patterns: $ => prec.right(repeat1($._pattern)),
+    _pattern: $ => choice($._arg, $._bracketed_binder, dead_end($, $._pattern_follow)),
+    _pattern_follow: $ => follow($, $._pattern, $._binder_lparen, $._binder_lbracket, $._binder_lbrace, $._lbraces, $._lstrict),
 
     /* ===== terms ===== */
     _term: $ => choice($._lead_term, $._op_term, dead_end($, $._term_follow)),
-    _term_follow: $ => follow($, $._term, ...END($), ...CLAUSE, ...CONTINUATION($), ...ARGUMENT($), ...LEAD($)),
-    _lead_term: $ => choice($.fun, $.let, $.have, $.suffices, $.show, $.if_then_else, $.forall, $.exists, $.sigma, $.big_op_binder,
-      $.by, $.do_block, $.for_in, $.try, $.return, $.match, $.calc, alias($._explicit_lead, $.explicit_mode)),
-    _op_term: $ => choice($._term_atom, $.app, $.proj, $.subscript, $.postfix_op, $.binary_op, $.unary_op, $.universe_app, dead_end($, $._op_follow)),
-    _op_follow: $ => follow($, $._op_term, ...END($), ...CLAUSE),
+    _term_follow: $ => follow($, $._term, $._after_end, $._after_continuation, $._after_argument, $._after_lead),
+    _lead_term: $ => choice($._lead_plain, alias($._lead_percent_macro, $.percent_macro), dead_end($, $._lead_term_follow)),
+    _lead_plain: $ => choice($._lead_common, alias($._term_let, $.let), alias($._term_have, $.have), alias($._term_suffices, $.suffices),
+      alias($._term_if, $.if), alias($._term_match, $.match), alias($._term_open, $.open), alias($._term_set_option, $.set_option),
+      alias($._term_statement, $.keyword_application)),
+    _lead_term_follow: $ => follow($, $._lead_term, $._after_end, $._after_continuation, $._after_argument, $._after_lead),
+    _lead_follow: $ => follow($, $._lead_common, $._after_end, $._after_continuation, $._after_argument, $._after_lead),
+    _lead_common: $ => choice(dead_end($, $._lead_follow), $.fun, $.show, $.forall, $.exists, $.sigma, $.big_operator, $.dependent_arrow, $.by, $.do, $.for, $.while, $.unless, $.try,
+      $.return, $.calc, alias($._explicit_lead, $.explicit), alias($._block_operation, $.binary_operation)),
+    // `do { x; y } >>= z`, `by decide <| x`
+    _block_operation: $ => prec.right(1, seq(field('left', choice($.do, $.by, $.show)), field('operator', $._any_binary), field('right', $._term))),
+    _op_term: $ => choice(prec(-1, $._max_term), alias($._not, $.unary_operation), $.application, $.binary_operation, $.unary_operation, $.matches, $.pipe_projection, $.dependent_product, $.triple, dead_end($, $._op_follow)),
+    _op_follow: $ => follow($, $._op_term, $._after_end, $._after_argument, $._after_lead),
+    // A term that can be an argument
+    _max_term: $ => choice($._term_atom, $.projection, $.index, $.universe_instantiation, alias($._postfix, $.unary_operation), alias($._bit_vector, $.binary_operation), $.named_pattern),
     _term_atom: $ => choice(
-      $.identifier, $.num_lit, $.scientific_lit, $.char_lit, $.str_lit, $.raw_string, $.interpolated_str, $.name_lit, $.hole,
-      $.synth_hole, $.named_hole, $.cdot, $.dot_ident, $.type_const, $.sort_const, $.prop_const, $.true_const, $.false_const,
-      $.bot_const, $.top_const, $.empty_const, $.goal_const, $.sorry, $.paren, $.anon_ctor, $.anon_subterm, $.quotient_lit,
-      $.floor_lit, $.ceil_lit, $.norm_lit, $.lie_lit, $.dbl_angle_lit, $.list_lit, $.range_lit, $.array_lit, $.struct_lit, $.set_builder,
-      $.subtype_lit, $.brace_binder, $.rest_pat, $.prec_annotated, $.pct_macro, $.antiquot, $.explicit_mode, $.quotation,
-      alias($._prefix_atom, $.unary_op), alias(choice('λ_', '∞'), $.identifier)),
+      $.identifier, $.number, $.float, $.char, $.string, $.raw_string, $.interpolated_string, $.name_literal, $.hole, $.synthetic_hole,
+      $.dot_identifier, $.sort, $.symbol, $.sorry, $.cdot, $.unit, $.parenthesized, $.tuple, $.type_ascription, $.named_argument, $.operator_section,
+      $.anonymous_constructor, $.assumption_term, $.bracket_notation, alias($._neg_succ, $.bracket_notation), $.list, $.array, $.range, $.structure_instance, $.set, $.set_builder, $.subtype,
+      $.ellipsis, $.antiquotation, $.explicit, $.quotation, $.percent_macro, $.inaccessible, alias($._prefix_atom, $.unary_operation), alias(choice('λ_', '∞'), $.identifier)),
 
-    // An argument that isn't a part of an application.
-    _arg: $ => choice($._term_atom, dead_end($, $._arg_follow)),
-    _arg_follow: $ => follow($, $._term_atom, ...END($), ...CLAUSE, ...CONTINUATION($), ...ARGUMENT($), ...LEAD($)),
-    dot_ident: $ => seq('.', field('name', $.identifier)),
-    rest_pat: _ => '..',
-    prec_annotated: $ => seq(field('name', $.identifier), token.immediate(':'), field('prec', choice($.identifier, $.num_lit))),
-    pct_macro: $ => seq(field('name', $.identifier), token.immediate('%')),
-    antiquot: $ => prec.right(seq(
-      choice($._antiquot_ident, seq($._antiquot_open, $._in_paren, $._term, close($, ')')), seq($._antiquot_obrack, $._in_bracket, $._term, close($, ']'))),
-      optional(seq(token.immediate(':'), field('kind', $.identifier))),
-      optional(field('repeat', $._antiquot_repeat)))),
-    _antiquot_repeat: _ => choice(...['?', '*', '+', ',*', ',+', ',?', ';*'].map(x => token.immediate(x))),
-    _antiquot_ident: _ => token(seq('$', /[A-Za-z_α-ωΑ-Ω][A-Za-z_α-ωΑ-Ω0-9₀-₉']*/)),
-    _antiquot_open: _ => token(seq('$', '(')),
-    _antiquot_obrack: _ => token(seq('$', '[')),
-    explicit_mode: $ => prec(PREC.prefix, seq('@', field('term', choice($.identifier, $.dot_ident, $.paren)))),
-    _explicit_lead: $ => prec(PREC.prefix, seq('@', field('term', choice($.fun, $.match)))),
-    hole: _ => '_', synth_hole: _ => '?_', named_hole: $ => seq('?', $.identifier), cdot: _ => '·',
-    type_const: $ => prec.right(1, seq('Type', optional(choice($.identifier, '*')))),
-    sort_const: $ => prec.right(1, seq('Sort', optional(choice($.identifier, '*')))),
-    prop_const: _ => 'Prop', bot_const: _ => '⊥', top_const: _ => '⊤', empty_const: _ => '∅', goal_const: _ => '⊢',
-    true_const: _ => choice('True', 'true'), false_const: _ => choice('False', 'false'), sorry: _ => choice('sorry', 'admit'),
-
-    paren: $ => enclosed($, '(', optional(choice(
-      prec(1, seq(field('arg_name', $.identifier), ':=', field('arg_value', $._term), repeat(seq(',', $._term)))),
-      field('section', choice('↑', '↓', '↥', '⇑')),
-      seq($._pat_term, optional(choice($._type_spec, ':')), repeat(seq(choice(',', ';'), $._pat_term)))))),
-    // `h | h'` alternatives of rcases patterns.
-    _pat_term: $ => choice($._term, $.clear_pat, $.or_pat),
-    clear_pat: _ => '-',
-    or_pat: $ => seq(choice($._term, $.clear_pat), repeat1(seq('|', choice($._term, $.clear_pat)))),
-    anon_ctor: $ => enclosed($, '⟨', sep0(seq($._pat_term, optional($._type_spec)), ',')),
-    anon_subterm: $ => enclosed($, '‹', $._term),
-    quotient_lit: $ => enclosed($, '⟦', $._term),
-    floor_lit: $ => enclosed($, '⌊', $._term),
-    ceil_lit: $ => enclosed($, '⌈', $._term),
-    norm_lit: $ => enclosed($, '‖', $._term),
-    lie_lit: $ => enclosed($, '⁅', sep1($._term, ',')),
-    dbl_angle_lit: $ => enclosed($, '⟪', sep0($._term, ',')),
-    list_lit: $ => enclosed($, '[', sep0(choice($._pat_term, $.star), ','), optional(',')),
-    star: _ => '*',
-    range_lit: $ => enclosed($, '[', optional(field('start', $._term)), ':', optional(field('stop', $._term)), optional(seq(':', field('step', $._term)))),
-    _array_open: _ => token(/#[a-z]*\[/),
-    array_lit: $ => seq(alias($._array_open, '#['), $._in_bracket, sep0($._term, ','), optional(','), close($, ']')),
-
-    struct_lit: $ => enclosed($, '{', choice(
-      seq($._brace_start, optional(choice(
-        seq(field('source', $._comma_terms), 'with', $._field_list),
-        $._punned_fields,
-        field('elem', $._comma_terms)))),
-      seq($._field_block, optional($._type_spec)))),
-    _comma_terms: $ => seq(sep1($._term, ','), optional(',')),
-    _field_list: $ => choice($._field_block, seq($._brace_start, optional($._punned_fields))),
-    _punned_fields: $ => sep1($.struct_field, ','),
-    _field_block: $ => seq($._fields_start, sep1(choice($.struct_field, $._abandoned_item), choice(',', $._newline, seq(',', $._newline))), optional(','), $._dedent),
-    _set_binder: $ => prec(1, seq(open($, '{'), $._brace_start, field('binder', $._op_term))),
-    set_builder: $ => seq($._set_binder, optional($._type_spec), '|', field('pred', $._term), close($, '}')),
-    subtype_lit: $ => seq($._set_binder, optional($._type_spec), '//', field('pred', $._term), close($, '}')),
-    // `{α : Type u} → …`
-    brace_binder: $ => seq($._set_binder, $._type_spec, close($, '}')),
-    struct_field: $ => choice(
-      seq(field('name', $.identifier), optional($._binders), ':=', field('value', $._body)),
-      $.rest_pat,
-      prec.dynamic(-1, field('name', $.identifier))),
-
-    app: $ => prec.left(PREC.app, seq(field('fn', $._op_term), field('arg', choice($._term_atom, $._lead_term, alias($._not, $.unary_op))))),
-    proj: $ => prec.left(PREC.proj, seq(field('term', $._op_term), token.immediate('.'), field('field', choice($.identifier, $.num_lit)))),
-    universe_app: $ => prec.left(PREC.proj, seq(field('term', $._op_term), $._universe_list)),
-    postfix_op: $ => prec.left(PREC.proj, seq(field('term', $._op_term), field('op', alias($._postfix_tok, $.operator)))),
-    _postfix_tok: _ => token(choice(re(`[\\u00b2\\u00b3\\u00b9\\u2070-\\u207f\\u1d2c-\\u1d61\\u1d9b-\\u1dbf\\u02b0-\\u02b8]+`), re('[†✝ᗮ♯♭ˣ₊✶]'), '⟧\'')),
-    subscript: $ => prec.left(PREC.proj, seq(field('term', $._op_term), alias($._immediate_lbracket, '['),
-      sep1(field('index', $._term), choice(',', ';', ':')), close($, ']'),
+    application: $ => prec.right(seq(field('function', $._max_term), repeat1(field('argument', $._argument)))),
+    _argument: $ => choice($._max_term, $._lead_argument),
+    _lead_argument: $ => choice(alias($._not, $.unary_operation), $.fun, $.do, $.for, $.while, $.unless, $.try, alias($._explicit_lead, $.explicit)),
+    // An argument that isn't a part of an application
+    _arg: $ => choice(prec(PREC.app + 1, $._max_term), dead_end($, $._arg_follow)),
+    _arg_follow: $ => follow($, $._max_term, $._after_end, $._after_continuation, $._after_argument, $._after_lead),
+    projection: $ => prec.left(PREC.max, seq(field('term', $._max_term), token.immediate('.'), field('field', choice($.identifier, $.number, $._antiquotation)))),
+    universe_instantiation: $ => prec.left(PREC.max, seq(field('term', $._max_term), $._universes)),
+    _postfix: $ => prec.left(PREC.max, seq(field('operand', $._max_term), field('operator', alias($._postfix_tok, $.operator)))),
+    _postfix_tok: _ => token(choice(re(`\\u207b?[\\u00b2\\u00b3\\u00b9\\u2070-\\u207a\\u207c-\\u207f\\u1d2c-\\u1d61\\u1d9b-\\u1dbf\\u02b0-\\u02b8]+`), '⁻', re('[†✝ᗮ♯♭ˣ₊✶]'), '⟧\'')),
+    index: $ => prec.left(PREC.max, seq(field('term', $._max_term), alias($._immediate_lbracket, '['),
+      choice(sep1(field('index', $._term), choice(',', ';')), $.slice), close($, '['),
       optional(choice(token.immediate('?'), token.immediate('!'), seq(token.immediate("'"), field('proof', $._arg)))))),
+    slice: $ => $._slice,
+    _slice: $ => seq(optional(field('start', $._term)), ':', optional(field('stop', $._term)), optional(seq(':', field('step', $._term)))),
+    named_pattern: $ => prec.right(PREC.max, seq(field('name', $.identifier), token.immediate('@'), optional(prec(1, seq(field('proof', $.identifier), token.immediate(':')))), field('pattern', $._arg))),
+
+    dot_identifier: $ => seq('.', field('name', choice($.identifier, $._antiquotation))),
+    ellipsis: _ => '..',
+    // A pattern that follows from the others: `.(x)`
+    inaccessible: $ => seq(alias($._inaccessible_open, '.('), field('pattern', $._term), close($, '(')),
+    percent_macro: $ => seq(field('name', $.identifier), alias($._percent, '%')),
+    _lead_percent_macro: $ => prec.right(1, seq(field('name', $.identifier), alias($._percent, '%'), field('argument', $._lead_plain))),
+    explicit: $ => prec(PREC.max, seq('@', field('term', choice($.identifier, alias($._explicit_universes, $.universe_instantiation), $.dot_identifier, $.parenthesized, $.antiquotation, $.hole)))),
+    _explicit_universes: $ => prec(PREC.max + 1, seq(field('term', $.identifier), $._universes)),
+    _explicit_lead: $ => prec(PREC.max, seq('@', field('term', choice($.fun, alias($._term_match, $.match))))),
+    hole: _ => '_', synthetic_hole: $ => choice('?_', seq('?', field('name', choice($.identifier, $._antiquotation)))), cdot: $ => choice('·', alias($._dot, '.')), sorry: _ => 'sorry',
+    symbol: _ => choice('⊥', '⊤', '∅', '⊢', '⋯', '✓'),
+    sort: $ => choice('Prop', prec.right(PREC.max + 1, seq(choice('Type', 'Sort'), optional(field('level', choice(alias($._max_level, $.application), $.identifier, $.hole, $.number, '*', alias($._sort_level, $.parenthesized))))))),
+    _sort_level: $ => enclosed($, '(', $._universe),
+    // `Type max u v`
+    _max_level: $ => prec.right(seq(field('function', alias(choice('max', 'imax'), $.identifier)),
+      repeat1(field('argument', choice($.identifier, $.hole, $.number, $._antiquotation, alias($._sort_level, $.parenthesized)))))),
+    _universe: $ => choice($.identifier, $.hole, $.number, $._antiquotation, alias($._max_level, $.application), alias($._sort_level, $.parenthesized), alias($._level_sum, $.binary_operation)),
+    _level_sum: $ => prec.left(seq(field('left', $._universe), field('operator', '+'), field('right', $.number))),
+
+    unit: $ => enclosed($, '('),
+    parenthesized: $ => enclosed($, '(', $._term),
+    tuple: $ => enclosed($, '(', $._term, $._more_terms),
+    _more_terms: $ => prec.right(seq(repeat1(seq(',', $._term)), optional(','))),
+    type_ascription: $ => enclosed($, '(', field('term', $._term), ':', optional(field('type', $._term))),
+    named_argument: $ => enclosed($, '(', prec(1, seq(field('name', $.identifier), ':=')), field('value', $._term), optional($._more_terms)),
+    // `(↑)`
+    operator_section: $ => enclosed($, '(', choice('↑', '↓', '↥', '⇑')),
+    anonymous_constructor: $ => enclosed($, '⟨', sep0(seq($._term, optional($._type)), ','), optional(',')),
+    assumption_term: $ => enclosed($, '‹', $._term),
+    // The meaning of these is defined in libraries.
+    bracket_notation: $ => choice(
+      ...['⟦', '⌊', '⌈', '‖', '⁅', '⟪', '⌜'].map(x => enclosed($, x, terms($), ...(x === '⟦' ? [optional($._type)] : [])))),
+    list: $ => enclosed($, '[', sep0(choice($._term, $.star, $.rule), ','), optional(',')),
+    star: _ => prec(-1, '*'),
+    // `⦃P⦄ x ⦃Q⦄`
+    triple: $ => seq(alias($._triple_open, '⦃'), field('precondition', $._term), close($, '⦃'), optional(alias($._term_config, $.config)), field('program', $._term),
+      alias($._triple_open, '⦃'), field('postcondition', $._term), optional(seq(';', field('exceptions', $._term))), close($, '⦃')),
+    // `-[n+1]`
+    _neg_succ: $ => seq(alias($._neg_succ_open, '-['), $._term, alias($._neg_succ_close, '+1]')),
+    // An element of the list of a tactic like `grind` that has a modifier
+    rule: $ => prec.right(seq(choice('=', '→', '=>', alias($._cmp_tok, $.operator), alias($._other_op, $.operator)), optional($._term))),
+    range: $ => enclosed($, '[', $._slice),
+    _array_open: _ => token(/#[a-z]*\[/),
+    array: $ => seq(alias($._array_open, '#['), $._in_bracket, terms($), close($, '[')),
+
+    // The scanner tells apart what follows a `{`.
+    structure_instance: $ => choice(
+      seq(alias($._fields_lbrace, '{'), $._fields, optional($._type), close($, '{')),
+      seq(alias($._update_lbrace, '{'), sep1(field('source', $._term), ','), 'with', optional($._fields), optional($._type), close($, '{'))),
+    _fields: $ => seq($._fields_start, sep0(choice(seq($.field_assignment, optional($.ellipsis)), $.ellipsis, $._abandoned_item), choice(',', $._newline, seq(',', $._newline))), optional(','), $._dedent),
+    field_assignment: $ => prec.right(seq($._field_head, optional(choice($._assigned, seq($._value_start, $._term_alternatives))))),
+    _field_head: $ => prec.right(seq(field('name', $._field_name), optional(field('binders', $.binders)), optional($._type))),
+    _field_name: $ => choice($._name, $.number, alias($._field_path, $.index), alias($._field_projection, $.projection), alias($._field_index, $.list)),
+    _field_index: $ => enclosed($, '[', $._term),
+    _field_path: $ => prec.left(seq(field('term', choice($.identifier, alias($._field_path, $.index), alias($._field_projection, $.projection))),
+      alias($._immediate_lbracket, '['), field('index', $._term), close($, '['))),
+    _field_projection: $ => prec.left(seq(field('term', choice(alias($._field_path, $.index), alias($._field_projection, $.projection))),
+      token.immediate('.'), field('field', choice($.identifier, $.number)))),
+    // Also a structure instance if all fields are punned: `{ x, y }`
+    set: $ => enclosed($, '{', terms($), optional($._type)),
+    set_builder: $ => enclosed($, '{', field('binder', $._term), optional($._type), '|', field('predicate', $._term)),
+    subtype: $ => enclosed($, '{', field('binder', $._term), optional($._type), '//', field('predicate', $._term)),
+
+    antiquotation: $ => prec.right(seq(
+      $._antiquot_head,
+      optional(choice(seq(token.immediate(':'), field('kind', $.identifier), optional(token.immediate('.'))), $._antiquot_kind)),
+      optional(alias($._antiquot_op, $.operator)))),
+    _antiquot_head: $ => choice(field('name', alias($._antiquot_ident, $.identifier)), seq($._antiquot_open, $._in_paren, $._term, close_here($, '(')), $._splice),
+    _antiquot_op: _ => choice(...['?', '*', '+', ',*', ',+', ',?', ',*,?', ';*', '|*'].map(x => token.immediate(x))),
+    _splice: $ => seq($._antiquot_obrack, $._in_bracket, repeat1($._quoted), close_here($, '[')),
+    _antiquot_ident: _ => token(seq(/\$+/, /[A-Za-z_α-ωΑ-Ω][A-Za-z_α-ωΑ-Ω0-9₀-₉'!?]*/)),
+    _antiquot_open: _ => token(seq(/\$+/, '(')),
+    _antiquot_obrack: _ => token(seq(/\$+/, '[')),
+    token_antiquotation: _ => token(seq('%$', /[A-Za-z_α-ωΑ-Ω][A-Za-z_α-ωΑ-Ω0-9₀-₉'!?]*/)),
+    // The content of a quotation, or of a part of one that is repeated
+    _quoted: $ => choice($.identifier, $.antiquotation, $.string, $.raw_string, $.interpolated_string, $.char, $.number, $.float, $.name_literal, $.quotation,
+      ',', ';', ':', ':=', '=>', '|', '|>.', '..', '_', '?', '@', '·', '.', token.immediate('.'), alias($._quoted_op, $.operator), alias($._quoted_group, $.token_group)),
+    _quoted_op: $ => choice('=', '←', '<-', '↦', '<;>', '!', '&', '↑', '↓', '⊢', '#', '¬', '∀', '∃', '//', ...BINARY.map((_, i) => $[`_bin${i}`]), $._cmp_tok, $._other_op),
+    _quoted_group: $ => choice(...['(', '[', '{', '⟨', '⦃', '⌜', '⟦', '‹'].map(x => enclosed($, x, repeat($._quoted))), seq('@[', $._in_bracket, repeat($._quoted), close($, '[')),
+      seq(alias($._array_open, '#['), $._in_bracket, repeat($._quoted), close($, '['))),
+    quotation: $ => seq(choice('`', '``'), choice($._quotation, seq(alias($._quoted_lparen, '('), repeat($._quoted), close($, '(')))),
+    _quotation: $ => seq(alias($._immediate_lparen, '('), choice(
+      $._term, sep1($._quotable_command, $._command_start),
+      seq(prec(1, seq(field('category', alias(choice('tactic', 'tacticSeq', 'conv', 'convSeq', 'grind'), $.identifier)), '|')), choice($._tactic_items, dead_end($, $._tactic_items_follow))),
+      seq(prec(1, seq(field('category', alias(choice('doElem', 'doSeq'), $.identifier)), '|')), choice($._do_items, dead_end($, $._do_items_follow))),
+      seq(prec(1, seq(field('category', $.identifier), '|')), repeat($._quoted))), close($, '(')),
 
     /* ----- operators ----- */
-    _prefix_atom: $ => prec(PREC.prefix, seq(field('op', $._prefix_op), field('rhs', $._term_atom))),
-    _prefix_op: _ => choice('↥', '↑', '↓', '⇑', '√', '⋃₀', '⋂₀', '#', '￢', '~~~', '@&', '↿', '⅟', '*...', '*...='),
-    _not: $ => prec(PREC.not, seq(field('op', choice('¬', '!')), field('rhs', choice($._op_term, $._lead_term)))),
-    unary_op: $ => choice(
-      prec(PREC.not, seq(field('op', choice('¬', '!')), field('rhs', choice($._op_term, $._lead_term)))),
-      prec(PREC.neg, seq(field('op', '-'), field('rhs', choice($._op_term, $._lead_term)))),
-      prec(PREC.prefix, seq(field('op', choice('∂', '↾', '↧')), field('rhs', choice($._op_term, $._lead_term)))),
-      prec.right(PREC.pipe, seq(field('op', choice('←', '<-')), field('rhs', choice($._op_term, $._lead_term))))),
+    _prefix_atom: $ => prec(PREC.app, seq(field('operator', $._prefix_op), field('operand', $._max_term))),
+    _prefix_op: _ => choice('↧','↥', '↑', '↓', '⇑', '⋃₀', '⋂₀', '#', '￢', '↿', '⅟'),
+    _not: $ => prec.right(PREC.not, seq(field('operator', choice('¬', '!')), field('operand', operand($)))),
+    unary_operation: $ => choice(
+      prec.right(PREC.neg, seq(field('operator', '-'), field('operand', operand($)))),
+      prec.right(PREC.prefix, seq(field('operator', choice('∂', '↾', '@&', '~~~', '√')), field('operand', operand($)))),
+      prec.right(PREC.range, seq(field('operator', choice('*...', '*...<', '*...=')), field('operand', operand($)))),
+      '*...*', prec.right(PREC.arrow, seq(field('operator', $._entails), field('operand', operand($, PREC.arrow)))),
+      prec.left(PREC.range, seq(field('operand', $._op_term), field('operator', $._postfix_range))),
+      prec.right(PREC.pipe, seq(field('operator', choice('←', '<-')), field('operand', operand($))))),
+    _postfix_range: _ => choice('...*', '<...*'),
+    _entails: $ => $[`_bin${BINARY.findIndex(([, p]) => p === PREC.arrow)}`],
     // Also the relation of bounded quantifiers: `∀ x ≤ n, …`.
-    _cmp_op: $ => choice('=', alias($._cmp_tok, $.operator), alias($._other_op, $.operator)),
-    _cmp_tok: _ => token(choice('==', '!=', '<', '<=', '>', '>=', '≃',
+    _cmp_op: $ => choice('=', alias($._cmp_tok, $.operator), alias($._other_op, $.operator), alias($._cmp_index, $.operator)),
+    _cmp_index: $ => seq(choice($._cmp_tok, $._other_op), $._op_index),
+    // `→ₗ[R]`, `≃ₗ⁅R, L⁆`
+    _op_index: $ => choice(seq(alias($._op_lbracket, '['), sep1($._term, choice(',', ';')), close($, '[')), seq(alias($._op_llie, '⁅'), sep1($._term, ','), close($, '⁅'))),
+    _cmp_tok: _ => token(choice('=?=', '==', '!=', '<', '<=', '>', '>=', '≃', '<+', '<+:', '<:+', '<:+:', '=/=', '=~',
       re(`=[${S}]+`), re(`[≠≤≥∈∉⊆⊂⊇⊃⊑⊒≡≢~≅≈≉≍∣∤⋖⋗⊨⇒≺≼⊣≪≫⊴⊲⟂⊥∥][${S}]*[${S}]`), re('[≠≤≥∈∉⊆⊂⊇⊃⊑⊒≡≢~≅≈≉≍∣∤⋖⋗⊨⇒≺≼⊣⊴⊲⟂∥]'))),
     // Any other mathematical operator, so new notation doesn't need a grammar change.
-    _other_op: _ => token(prec(-1, re(`[\\u2194-\\u21a4\\u21a6-\\u21d0\\u21d2-\\u21ff\\u2204\\u2206-\\u220d\\u2212-\\u2219\\u221d-\\u2229\\u2234-\\u22a1\\u22a3\\u22a6-\\u22bf\\u22c4-\\u22ff\\u25a0-\\u25ff\\u27f0-\\u297f\\u29b0-\\u2aff][${S}]*`))),
-    binary_op: $ => choice(
-      prec.left(PREC.cmp, seq(field('lhs', $._op_term), field('op', $._cmp_op), field('rhs', choice($._op_term, $._lead_term)))),
-      ...BINARY.map(([assoc, p], i) => prec[assoc](p, seq(field('lhs', $._op_term), field('op', $[`_bin${i}`]), field('rhs', choice($._op_term, $._lead_term))))),
-      prec.left(PREC.pipe, seq(field('lhs', $._op_term), field('op', '|>.'), field('rhs', $.identifier), repeat(field('arg', $._arg)))),
+    _other_op: _ => token(prec(-1, re(`[\\u2194-\\u21a4\\u21a6-\\u21d0\\u21d2-\\u21ff\\u2204\\u2206-\\u220d\\u2212-\\u2219\\u221d-\\u2229\\u2234-\\u22a1\\u22a3\\u22a6-\\u22bf\\u22c4-\\u22ee\\u22f0-\\u22ff\\u25a0-\\u25ff\\u27f0-\\u297f\\u29b0-\\u2aff][${S}]*`))),
+    // What a trailing `fun …` or `(b : β) → γ` does doesn't depend on the precedence, so there is only one state for it.
+    binary_operation: $ => choice(
+      ...[['left', PREC.cmp, '_cmp_op'], ...BINARY.map(([assoc, p], i) => [assoc, p, `_bin${i}`])].flatMap(([assoc, p, op]) => {
+        const head = seq(field('left', $._op_term), field('operator', $[op]));
+        return [
+          prec[assoc](p, seq(head, field('right', $._op_term))),
+          seq(prec[assoc](p, head), field('right', $._lead_term)),
+          ...(p > PREC.arrow ? [seq(prec[assoc](p, head), $._no_arrow, $._never)] : []),
+        ];
+      }),
     ),
     ...Object.fromEntries(BINARY.flatMap(([, , lits, toks], i) => [
-      [`_bin${i}`, $ => oneOf([...lits, ...(toks.length ? [alias($[`_bin${i}_tok`], $.operator)] : [])])],
+      [`_bin${i}`, $ => oneOf([...lits, ...(toks.length ? [alias($[`_bin${i}_tok`], $.operator)] : []), ...(hasIndex(BINARY[i]) ? [alias($[`_bin${i}_index`], $.operator)] : [])])],
+      ...(hasIndex(BINARY[i]) ? [[`_bin${i}_index`, $ => seq($[`_bin${i}_tok`], $._op_index)]] : []),
       ...(toks.length ? [[`_bin${i}_tok`, _ => token(oneOf(toks))]] : []),
     ])),
+    pipe_projection: $ => prec.right(seq($._pipe_head, optional($._universes), repeat(field('argument', choice($._arg, $._lead_argument))))),
+    _pipe_head: $ => prec.left(PREC.pipe, seq(field('term', $._op_term), '|>.', field('field', choice($.identifier, $.number, $._antiquotation)), repeat(seq(token.immediate('.'), field('field', choice($.identifier, $.number)))))),
+    matches: $ => prec.right(PREC.cmp, seq(field('term', $._op_term), 'matches', $._match_patterns)),
+    _match_patterns: $ => choice(prec.left(PREC.cmp, field('pattern', $._op_term)), prec.left(PREC.cmp + 1, seq($._match_patterns, '|', field('pattern', $._op_term)))),
 
-    /* ----- binder-using terms ----- */
-    fun: $ => prec.right(seq($._fun_kw, choice(
-      seq($._binders, optional($._type_spec), $._darrow, field('body', $._body)), $._match_alts))),
-    _fun_kw: _ => choice('fun', 'λ'),
+    /* ----- terms with binders ----- */
+    // `⇓ x => …` is a postcondition for `mvcgen`.
+    fun: $ => prec.right(seq(choice('fun', 'λ', '⇓', '⇓?'), choice(
+      seq($._fun_head, field('body', $._body)), $._term_alternatives))),
+    _fun_head: $ => seq($._binders_start, field('binders', alias($._patterns, $.binders)), $._binders_end, optional($._type), $._darrow),
+    _arrow_body: $ => seq($._darrow, field('body', $._body)),
     _darrow: _ => choice('=>', '↦'),
-    _quant_head: $ => seq($._head_start, $._binders, optional($._type_spec),
-      optional(seq(field('rel', choice($._cmp_op, 'in', '∂')), field('bound', $._op_term), optional(seq('with', $._op_term)))), ',', $._head_end),
-    forall: $ => prec.right(seq($._forall_kw, $._quant_head, field('body', $._term))),
-    _forall_kw: _ => choice('∀', 'forall', 'Π'),
-    exists: $ => prec.right(seq($._exists_kw, $._quant_head, field('body', $._term))),
-    _exists_kw: _ => choice('∃', 'exists'),
-    sigma: $ => prec.right(seq($._sigma_kw, $._quant_head, field('body', $._term))),
-    _sigma_kw: _ => choice('Σ', "Σ'"),
-    big_op_binder: $ => prec.right(seq(alias($._big_op, $.operator), $._quant_head, field('body', $._term))),
+    _quantifier: $ => seq($._quantifier_head, field('body', $._term)),
+    _quantifier_head: $ => seq($._head_start, $._binders_start, field('binders', alias($._patterns, $.binders)), $._binders_end, optional($._type),
+      optional($._bound), ',', $._head_end),
+    _bound: $ => seq(field('relation', choice($._cmp_op, 'in', '∂')), field('bound', $._op_term), optional(seq('with', field('condition', $._op_term)))),
+    forall: $ => prec.right(seq(choice('∀', 'forall', 'Π'), $._quantifier)),
+    exists: $ => prec.right(seq(choice('∃', 'exists'), $._quantifier)),
+    sigma: $ => prec.right(seq(choice('Σ', "Σ'"), $._quantifier)),
+    big_operator: $ => prec.right(seq(field('operator', alias($._big_op, $.operator)), $._quantifier)),
     _big_op: _ => token(choice(re(`[⨆⨅∑∏⋃⋂⋀⋁⨁⨂∐∫⨍∮][${S}'!*]*`), re(`[∀∃][${S}!]+`), 'Π₀')),
+    // `(x : α) → β x`
+    dependent_arrow: $ => prec.right(PREC.arrow, seq(repeat1(field('binder', $._bracketed_binder)), field('operator', choice('→', '->')), field('body', $._term))),
+    // `(x : α) × β x`
+    dependent_product: $ => prec.right(PREC.and, seq(repeat1(field('binder', $._bracketed_binder)), field('operator', choice('×', "×'")), field('body', operand($)))),
 
-    /* ----- blocks -----
-     * `_body` is a term, or several items on their own deeper lines; `_block_body` always opens a block at the next token. */
-    _body: $ => choice($._body_term, alias($._inline_tactic, $.tactic), seq($._indent, $._items, $._dedent)),
-    _body_term: $ => choice($._lead_term, $._op_term, dead_end($, $._body_follow)),
-    _body_follow: $ => follow($, $._body_term, ...END($), ...CONTINUATION($), ...ARGUMENT($), ...LEAD($)),
-    // A tactic after `=>` can have clauses, but no alternatives: these belong to what is around it.
-    _inline_tactic: $ => prec.right(1, seq(field('tactic', $._body_term), repeat1($._inline_clause))),
-    _inline_clause: $ => prec.right(choice(seq(choice('using', 'in'), $._term), seq('at', repeat1(choice($._arg, $.star))))),
-    _block_body: $ => seq($._block_start, $._items, $._dedent),
-    _items: $ => seq(sep1(choice(field('stmt', $._stmt), $._abandoned_item), choice(';', $._newline)), optional(';')),
-    _stmt: $ => choice($._term, $.block_assign, $.cdot_block, $.tactic, $.catch, $.finally),
-    // `x := v`, `x : T ← v` and the steps of `calc`.
-    block_assign: $ => prec.right(seq(field('name', choice($._term, $.tactic)), choice(':=', '←'), field('value', $._body), optional($._else_alt))),
-    cdot_block: $ => seq('·', $._block_body),
-    // A tactic call with keyword clauses: `simpa [a] using h`, `rcases h with ⟨x, y⟩ | z`, `first | a | b`, `ext x : 1`, `conv => …`.
-    tactic: $ => prec.right(seq(field('tactic', $._term), repeat1($._clause))),
-    _clause: $ => prec.right(choice(
-      $._inline_clause,
-      seq('generalizing', repeat1($._arg)), seq('with', choice($._with_pats, $._match_alts)),
-      seq(':', $._term), seq(',', $._term), $._alternatives, seq(choice('<;>', '<|>'), $._term), $.catch, $.finally, seq($._darrow, field('body', $._body)))),
+    /* ----- blocks ----- */
+    // A term, on the same line or on deeper ones.
+    _assigned: $ => choice(seq(':=', field('value', $._body)), dead_end($, $._assigned_follow)),
+    _assigned_follow: $ => follow($, $._assigned, $._after_end, '<|>', '..'),
+    _body: $ => choice(choice($._term, seq($._indent, choice($._term, $._abandoned_item), $._dedent)), dead_end($, $._body_follow)),
+    _body_follow: $ => follow($, $._body, $._after_end, '<|>', '..'),
+    by: $ => prec.right(seq(choice('by', 'by?'), optional($._tactic_block))),
+    // `do← x` as the last argument of a function: `x` belongs to the enclosing `do` block.
+    do: $ => prec.right(seq(choice('do', 'do←', 'do<-'), optional($._do_block))),
+    calc: $ => prec.right(seq('calc', optional(seq($._calc_start, sep1(choice($.calc_step, $._abandoned_item), $._newline), $._dedent)))),
+    calc_step: $ => prec.right(seq(field('relation', $._term), optional(seq(':=', field('proof', $._body))))),
+    _tactic_block: $ => choice(seq($._block_start, choice($._tactic_items, dead_end($, $._tactic_items_follow)), $._dedent), dead_end($, $._tactic_block_follow)),
+    _tactic_block_follow: $ => follow($, $._tactic_block, $._after_end, '<|>', '..'),
+    _tactic_items_follow: $ => follow($, $._tactic_items, $._dedent, $._close, $._unclosed),
+    _tactic_items: $ => prec.right(seq(sep1(choice($._tactic, $._abandoned_item), choice(';', $._newline)), optional(';'))),
+    _do_block: $ => choice(seq($._block_start, choice($._do_items, $._do_braces, dead_end($, $._do_items_follow)), $._dedent), dead_end($, $._do_block_follow)),
+    _do_braces: $ => seq(alias($._do_lbrace, '{'), $._block_start, $._do_items, $._dedent, close($, '{')),
+    _do_block_follow: $ => follow($, $._do_block, $._after_end, '<|>', '..'),
+    _do_items_follow: $ => follow($, $._do_items, $._dedent, $._close, $._unclosed),
+    _do_items: $ => seq(sep1(choice($._do_element, $._abandoned_item), choice(';', $._newline)), optional(';')),
 
-    _with_pats: $ => prec.right(seq($._pat_atom, repeat(seq(optional('|'), $._pat_atom)))),
-    _pat_atom: $ => choice($._arg, $.clear_pat),
-    _alternatives: $ => prec.right(repeat1(seq('|', field('alt', $._body)))),
-    // An empty block is valid, and what there is while typing.
-    by: $ => prec.right(seq('by', optional($._block_body))),
-    do_block: $ => prec.right(seq('do', optional($._block_body))),
-    // The `do` block is parsed as the last argument of the range, as for `while c do`: telling them apart needs GLR.
-    for_in: $ => prec.right(seq('for', sep1($._for_range, ','))),
-    _for_range: $ => seq(optional(seq(field('hyp', $.identifier), ':')), field('name', $._pattern_ident), 'in', field('range', $._term)),
-    // `catch` and `finally` are siblings of `try` in the block, like `end` for `namespace`: attaching them more than doubles generate time.
-    try: $ => prec.right(seq('try', optional($._block_body))),
-    catch: $ => prec.right(seq('catch', choice(seq($._catch_head, field('handler', $._body)), $._match_alts))),
-    _catch_head: $ => seq(field('name', $._pattern_ident), $._darrow),
-    finally: $ => prec.right(seq('finally', optional($._block_body))),
-    return: $ => prec.right(seq('return', optional($._term))),
-    calc: $ => prec.right(seq('calc', optional($._block_body))),
-
-    _assign_op: _ => choice(':=', '←', '<-'),
-    _let_kw: _ => choice('let', 'letI', 'set', 'let_fun'),
-    _let_head: $ => prec.right(seq($._let_kw, optional(choice('mut', seq('rec', optional($.attributes)))),
-      optional(choice(
-        seq(field('name', $._pattern_ident), optional($._binders)),
-        field('name', choice($.struct_lit, $.quotation, $.array_lit, $.list_lit)))))),
-    _let_typed: $ => seq($._let_head, $._type_spec),
-    _named_head: $ => prec.right(choice($._type_spec, seq(field('name', $._pattern_ident), optional($._binders), optional($._type_spec)))),
-    // `let some x := e | return`: what to do if the pattern doesn't match.
-    _else_alt: $ => prec.right(seq('|', field('else', $._body))),
-    let: $ => prec.right(choice($._let_alts, seq($._let_bind, field('value', $._body), optional($._let_tail)))),
-    _let_alts: $ => prec.right(seq(choice($._let_head, $._let_typed), $._match_alts)),
-    _let_bind: $ => choice(seq($._let_head, $._assign_op), seq($._let_typed, choice(':=', '←')), seq($._obtain_head, ':=')),
-    _obtain_head: $ => prec.right(seq('obtain', sep1(choice($._arg, $.clear_pat), '|'), optional($._type_spec))),
-    _let_tail: $ => prec.right(choice($._else_alt, seq('with', $.identifier), $._cont)),
-    _cont: $ => prec.right(seq(';', field('body', $._term))),
-    _have_head: $ => prec.right(seq(choice('have', 'haveI', "have'"), optional(choice($._named_head,
-      seq(alias(repeat1($._bracketed_binder), $.binders), $._type_spec))))),
-    have: $ => prec.right(seq($._have_head, optional($._have_val), optional($._cont))),
-    _have_val: $ => prec.right(choice(seq(':=', field('value', $._body)), $._match_alts)),
-    suffices: $ => prec.right(seq('suffices', $._suffices_goal, optional($._from))),
-    _suffices_goal: $ => prec.right(choice(seq(field('name', $._binder_ident), $._type_spec), field('type', $._term))),
-    _from: $ => prec.right(choice(seq('from', field('value', $._body)), prec(1, $.by))),
+    _binding: $ => choice(prec.right(choice(
+      seq($._name_start, choice(seq(field('name', $._binder_ident), optional(field('binders', $.binders))), field('binders', alias($._bracketed_binders, $.binders))), optional($._type)),
+      seq($._pattern_start, field('pattern', $._op_term), optional($._type)))), dead_end($, $._binding_follow)),
+    _bracketed_binders: $ => prec.right(repeat1($._bracketed_binder)),
+    _binding_follow: $ => follow($, $._binding, $._after_end, '<|>', '..'),
+    _let_head: $ => prec.right(seq(choice('let', 'letI', "let'", 'let_fun', 'let_delayed'), repeat(alias($._plus_flag, $.flag)), optional('mut'), optional(choice($._binding, $._type)))),
+    // Without a value, an antiquotation stands for the whole of it.
+    _let: $ => prec.right(seq($._let_head, optional(choice($._assigned, seq($._value_start, $._term_alternatives))))),
+    _let_rec: $ => prec.right(seq('let', alias($._rec, 'rec'), sep1(choice($.local_definition, $._antiquotation), ','))),
+    _have_head: $ => prec.right(seq(choice('have', 'haveI', "have'"), repeat(alias($._plus_flag, $.flag)), optional(choice($._binding, $._type)))),
+    _have: $ => prec.right(seq($._have_head, optional(choice($._assigned, seq($._value_start, $._term_alternatives))))),
+    _suffices: $ => prec.right(seq('suffices', optional(prec(1, seq(field('name', choice($.identifier, $.hole, $._antiquotation)), ':'))), field('type', $._term), optional($._from))),
+    _from: $ => choice(seq('from', field('value', $._body)), field('value', $.by)),
+    _show: $ => choice($.show, $.calc, dead_end($, $._show_follow)),
+    _show_follow: $ => follow($, $._show, $._after_end, $._after_continuation, $._after_argument, $._after_lead),
     show: $ => prec.right(seq('show', field('type', $._term), optional($._from))),
+    _rest: $ => prec.right(seq(choice(alias($._let_semicolon, ';'), $._newline), field('body', $._term))),
+    _term_let: $ => prec.right(seq($._let_start, choice($._let, $._let_rec, $._let_expr), $._rest)),
+    _term_have: $ => prec.right(seq($._let_start, $._have, $._rest)),
+    _term_suffices: $ => prec.right(seq($._let_start, $._suffices, $._rest)),
+    // `assert! x; …` and `panic! x`
+    _term_statement: $ => prec.right(choice(seq($._let_start, $._assertion, $._rest), $._keyword_application)),
+    _statement: $ => choice($._assertion, $._keyword_application),
+    _assertion: $ => choice(prec.right(seq(field('name', alias(choice('assert!', 'debug_assert!', 'dbg_trace'), $.identifier)), field('argument', $._term))), dead_end($, $._assertion_follow)),
+    _assertion_follow: $ => follow($, $._assertion, $._after_end),
+    _keyword_application: $ => choice(choice(
+      prec.right(seq(field('name', alias($._prefix_keyword, $.identifier)), optional($._precedence), repeat($.config), optional(field('argument', $._term)))),
+      prec.right(seq(field('name', alias(choice('throwError', 'panic!'), $.identifier)), optional(field('argument', $._term)))),
+      prec.right(seq(field('name', alias('throwErrorAt', $.identifier)), $._message_start, field('argument', $._arg), field('argument', $._term))),
+      seq(field('name', alias(choice('throwError', 'panic!', 'dbg_trace'), $.identifier)), choice($._message_expected, field('argument', alias($._interpolation_string, $.interpolated_string)))),
+      seq(field('name', alias('throwErrorAt', $.identifier)), $._message_start, field('argument', $._arg), field('argument', alias($._interpolation_string, $.interpolated_string))),
+      prec.right(seq(field('name', alias($._trace, $.identifier)), $._in_bracket, field('class', $.identifier), close($, '['),
+        choice($._message_expected, field('argument', choice($._term, alias($._interpolation_string, $.interpolated_string)))))),
+      prec(-1, seq(field('name', alias(choice('unsafe', 'private'), $.identifier)), field('argument', $._body)))), dead_end($, $._keyword_application_follow)),
+    _keyword_application_follow: $ => follow($, $._keyword_application, $._after_end, $._after_continuation, $._after_argument, $._after_lead),
+    // The string is interpolated even without a prefix. The scanner only returns this token if there is a `{` in it.
+    _interpolation_string: $ => seq(alias($._interpolation_quote, '"'), repeat(choice($.escape_sequence, $.interpolation, token.immediate(prec(1, /[^"\\\{]+/)))), '"'),
+    _trace: _ => token('trace['),
+    _prefix_keyword: _ => choice('nomatch', 'mod_cast', 'leading_parser', 'trailing_parser'),
+    _bit_vector: $ => prec.left(PREC.max, seq(field('left', $._max_term), field('operator', alias(token.immediate(/#'?/), $.operator)), field('right', $._term_atom))),
+    _let_expr: $ => seq('let_expr', $._pattern_start, field('pattern', $._op_term), choice(':=', '←', '<-'), field('value', $._body), field('else', $.else_alternative)),
+    else_alternative: $ => prec.right(seq(alias($._else_bar, '|'), field('body', $._do_block))),
 
-    _if_head: $ => seq(choice('if', 'bif'), optional(choice(seq(field('hyp', $._binder_ident), ':'), $._if_let)), field('cond', $._term), 'then'),
-    _if_let: $ => prec(1, seq('let', field('pattern', $._term), choice(':=', '←'))),
-    if_then_else: $ => prec.right(seq($._if_head, field('then', $._body), optional(seq('else', field('else', $._body))))),
-    match: $ => prec.right(seq($._match_head, $._match_alts)),
-    _match_head: $ => seq('match', $._head_start, repeat($._match_opt), sep1($._scrutinee, ','), 'with', $._head_end),
-    _scrutinee: $ => seq(optional(seq(field('hyp', $._binder_ident), ':')), field('scrutinee', $._term)),
-    _match_opt: $ => enclosed($, '(', choice('generalizing', 'motive'), ':=', $._term),
-    _match_alts: $ => prec.right(repeat1($.match_alt)),
-    match_alt: $ => prec.right(seq($._patterns, field('body', $._body))),
-    _patterns: $ => seq(repeat1(seq('|', sep1(field('pattern', $._term), ','))), $._darrow),
+    _condition: $ => choice(choice(
+      seq($._if_start, optional(prec(1, seq(field('name', choice($.identifier, $.hole, $._antiquotation)), ':'))), field('condition', $._term)),
+      seq($._if_let_start, 'let', field('pattern', $._term), choice(':=', '←', '<-'), field('condition', $._term))), dead_end($, $._condition_follow)),
+    _condition_follow: $ => follow($, $._condition, 'then', $._loop_do),
+    _if_head: $ => seq(choice('if', 'bif'), $._condition, 'then'),
+    _match_head: $ => seq(choice('match', 'match_expr'), $._head_start, repeat(alias($._term_config, $.config)), sep1($.discriminant, ','), 'with'),
+    _alternative_patterns: $ => prec.right(repeat1(seq('|', sep1(field('pattern', $._term), ',')))),
+    _alternative_head: $ => seq($._alternative_patterns, $._darrow),
+    ...by_kind((kind, rule) => {
+      const branch = $ => kind === 'term' ? $._body : $[rule('block')];
+      return {
+        if: $ => prec.right(seq($._if_head, field('then', branch($)), optional(choice(
+          seq(alias($._else, 'else'), optional(field('else', branch($)))),
+          seq(alias($._else_if, 'else'), field('else', alias($[rule('if')], $.if))))))),
+        match: $ => prec.right(seq($._match_head, optional(choice($[rule('alternatives')], $._antiquotation)))),
+        // The alternatives after a keyword. The scanner has to know that they are there if they are on one line.
+        alternatives: $ => prec.right(seq($._alternatives_start, $[rule('equations')], optional($._alternatives_end))),
+        equations: $ => prec.right(repeat1(alias($[rule('alternative')], $.alternative))),
+        alternative: $ => prec.right(kind === 'tactic' ? seq($._alternative_patterns, optional(seq($._darrow, field('body', branch($)))))
+          : seq($._alternative_head, field('body', branch($)))),
+        open: $ => prec.right(seq($._open, 'in', field('body', kind === 'term' ? $._term : $[`_${kind === 'do' ? 'do_element' : 'tactic_items'}`]))),
+        set_option: $ => prec.right(seq($._set_option, 'in', field('body', kind === 'term' ? $._term : $[`_${kind === 'do' ? 'do_element' : 'tactic_items'}`]))),
+      };
+    }),
+    discriminant: $ => seq(optional(prec(1, seq(field('name', choice($.identifier, $.hole, $._antiquotation)), ':'))), field('term', $._term)),
+
+    /* ----- elements of `do` ----- */
+    _do_element: $ => choice(
+      $._op_term, $._lead_common, $._do_control, $.assignment, $.break, $.continue,
+      alias($._do_let, $.let), alias($._do_have, $.have), alias($._do_open, $.open), alias($._do_set_option, $.set_option), alias($._statement, $.keyword_application)),
+    // These can also be on the right-hand side of a `←`.
+    _do_control: $ => choice(choice(alias($._do_if, $.if), alias($._do_match, $.match), $.repeat), dead_end($, $._do_control_follow)),
+    _do_control_follow: $ => follow($, $._do_control, $._newline, ';', $._dedent, $._close, $._unclosed, $._else_bar),
+    _do_let: $ => prec.right(choice(
+      seq($._let, optional(field('else', $.else_alternative))), $._let_rec, $._let_expr,
+      seq($._let_head, choice('←', '<-'), field('value', $._do_value), optional(field('else', $.else_alternative))))),
+    _do_have: $ => $._have,
+    _do_value: $ => choice($._op_term, $._lead_common, $._do_control, alias($._statement, $.keyword_application), seq($._items_start, $._do_items, $._dedent)),
+    assignment: $ => prec.right(seq(field('target', $._op_term), optional($._type), choice(
+      $._assigned, seq(choice('←', '<-'), field('value', $._do_value))), optional(field('else', $.else_alternative)))),
+    return: $ => prec.right(seq('return', optional(field('value', $._term)))),
+    break: _ => 'break', continue: _ => 'continue',
+    _loop_body: $ => seq(alias($._loop_do, 'do'), optional(field('body', $._do_block))),
+    for: $ => prec.right(seq('for', $._loop_start, sep1($.for_range, ','), $._loop_body)),
+    for_range: $ => seq(optional(prec(1, seq(field('name', $.identifier), ':'))), field('pattern', $._op_term), 'in', field('range', $._term)),
+    while: $ => prec.right(seq('while', $._loop_start, $._condition, $._loop_body)),
+    unless: $ => prec.right(seq('unless', $._loop_start, field('condition', $._term), $._loop_body)),
+    repeat: $ => prec.right(seq('repeat', field('body', $._do_block), optional(seq('until', field('condition', $._term))))),
+    try: $ => prec.right(seq('try', $._try_start, optional(field('body', $._do_block)), repeat($.catch), optional($.finally))),
+    catch: $ => prec.right(seq('catch', choice(
+      seq(field('name', $._binder_ident), optional($._type), $._darrow, field('body', $._do_block)), $._do_alternatives))),
+    finally: $ => prec.right(seq('finally', field('body', $._do_block))),
+
+    /* ----- tactics ----- */
+    _tactic: $ => choice(
+      $.tactic, $.tactic_block, $.tactic_combination, $._show, $.hole, $.synthetic_hole, $._antiquotation, $.sorry, $.obtain,
+      alias($._tactic_let, $.let), alias($._tactic_have, $.have), alias($._suffices, $.suffices), alias($._tactic_if, $.if), alias($._tactic_match, $.match),
+      alias($._tactic_open, $.open), alias($._tactic_set_option, $.set_option)),
+    _tactic_let: $ => prec.right(choice($._let, $._let_rec,
+      seq(choice('set', 'set!'), $._binding, ':=', field('value', $._body), optional(seq('with', optional('←'), field('proof', $.identifier)))))),
+    _tactic_have: $ => choice($._have, prec.right(seq('replace', optional(choice($._binding, $._type)), optional($._assigned))),
+      prec.right(seq('tfae_have', optional($._binding), optional(choice($._assigned, seq($._value_start, $._term_alternatives)))))),
+    obtain: $ => prec.right(seq('obtain', optional($._rcases_patterns), optional($._type), optional(seq(':=', field('value', $._body), repeat(seq(',', field('value', $._term))))))),
+    // `· simp`, `(simp; rfl)`, `{ simp }`
+    tactic_block: $ => choice(seq(choice('·', '.'), $._tactic_block), enclosed($, '(', $._tactic_block), enclosed($, '{', $._tactic_block)),
+    tactic_combination: $ => prec.left(1, seq(field('left', $._tactic), field('operator', choice('<;>', '<|>')), field('right', $._tactic))),
+    tactic: $ => choice($._other_tactic, prec.right(seq(field('name', alias($._induction_tactic, $.identifier)), sep1($._term_argument, ','),
+      repeat(choice($.using_clause, $.generalizing_clause)), optional(alias($._induction_with, $.with_clause))))),
+    _other_tactic: $ => prec.right(seq(choice(
+      seq(field('name', alias($._term_tactic, $.identifier)), repeat(alias($._plus_flag, $.flag)), choice(sep0($._term_argument, ','), $._argument_expected)),
+
+      seq(field('name', alias($._block_tactic, $.identifier)), optional(choice(field('argument', $.number), $._block_number)), choice(field('body', $._tactic_block), $._tactic_choices)),
+      seq(field('name', $.identifier), repeat(choice(alias($._plus_flag, $.flag), alias($._minus_flag, $.flag))), choice(repeat($._tactic_argument), $._tactic_alternatives, $._tactic_name)),
+      // `guard_target =ₛ x`
+      seq(field('name', $.identifier), field('operator', $._cmp_op), field('argument', $._term)),
+      seq(field('name', alias(choice('case', "case'"), $.identifier)), sep1(repeat1(field('argument', $._arg)), '|')),
+      seq(field('name', alias(choice('rintro', 'ext', 'ext1'), $.identifier)), optional($._rcases_patterns), optional(seq(':', $.number))),
+      seq(field('name', alias($._hash_name, $.identifier)), optional($.doc_comment))),
+      repeat($._clause))),
+    // `cases h : x`
+    _term_argument: $ => choice(prec.right(1, seq(field('argument', $._term), optional(seq(':', field('argument', $._term))), optional(seq(':=', field('argument', $._term))))), dead_end($, $._term_argument_follow)),
+    _term_argument_follow: $ => follow($, $._term_argument, $._after_end, '<|>', '..'),
+    _plus_flag: _ => token(/\+[a-zA-Z_][a-zA-Z_0-9'.]*/),
+    _minus_flag: _ => token(/-[a-zA-Z_][a-zA-Z_0-9'.]*/),
+    _tactic_argument: $ => field('argument', choice($._arg, $._lead_term, $.star, seq($.star, '-'), alias($._tactic_operation, $.binary_operation))),
+    // The arguments of an unknown tactic aren't an application, so this can't be any term.
+    _tactic_operation: $ => prec.left(1, seq(field('left', choice($._arg, alias($._tactic_operation, $.binary_operation))),
+      field('operator', $._any_binary), field('right', $._arg))),
+    _any_binary: $ => choice($._cmp_op, ...BINARY.map((_, i) => $[`_bin${i}`])),
+    // `first | simp | rfl`
+    _tactic_choices: $ => prec.right(seq($._alternatives_start, repeat1(alias($._tactic_choice, $.alternative)), optional($._alternatives_end))),
+    _tactic_choice: $ => seq('|', field('body', $._tactic_block)),
+    _clause: $ => choice($.location, $.using_clause, $.with_clause, $.generalizing_clause,
+      seq('in', field('argument', $._term)), seq($._darrow, field('body', $._tactic_block))),
+    location: $ => prec.right(seq('at', repeat1(choice($._arg, $.star, seq('|', '-'))))),
+    using_clause: $ => prec.right(seq(choice('using', 'using!'), sep1($._term, ','))),
+    generalizing_clause: $ => prec.right(seq('generalizing', repeat1($._arg))),
+    // The tactic is used for all of the alternatives: `induction x with simp_all [h]`
+    _induction_with: $ => prec.right(seq('with', choice($._tactic_alternatives, seq(field('body', $._tactic_block), optional($._tactic_alternatives))))),
+    with_clause: $ => prec.right(seq('with', choice($._tactic_alternatives, seq($._rcases_patterns, optional(seq(':', $.number)))))),
+    _rcases_patterns: $ => prec.right(repeat1($._rcases_choice)),
+    _rcases_choice: $ => prec.right(choice($._rcases_pattern, $.or_pattern)),
+    or_pattern: $ => prec.right(seq($._rcases_pattern, repeat1(seq(choice('|', $._pattern_bar), $._rcases_pattern)))),
+    _rcases_pattern: $ => choice($.identifier, $.hole, $._antiquotation, $.clear_pattern, $.tuple_pattern, $.parenthesized_pattern, $.explicit_pattern),
+    clear_pattern: _ => '-',
+    tuple_pattern: $ => enclosed($, '⟨', sep0(seq($._rcases_choice, optional($._type)), ',')),
+    parenthesized_pattern: $ => enclosed($, '(', $._rcases_patterns, optional($._type)),
+    explicit_pattern: $ => seq('@', $._rcases_pattern),
+
+    _after_end: $ => prec(PREC.follow, choice(...END($))),
+    _after_continuation: $ => prec(PREC.follow, choice(...CONTINUATION($))),
+    _after_argument: $ => prec(PREC.follow, choice(...ARGUMENT($))),
+    _after_lead: $ => prec(PREC.follow, choice(...LEAD($))),
 
     // Two tokens, so that error recovery can't complete a rule by inserting a missing one.
     _nothing: $ => seq($._never, $._never),
@@ -519,16 +788,16 @@ export default grammar({
     ...closing_brackets,
 
     /* ===== lexicals ===== */
-    num_lit: _ => token(choice(/0[xX][0-9a-fA-F](_?[0-9a-fA-F])*/, /0[oO][0-7](_?[0-7])*/, /0[bB][01](_?[01])*/, /[0-9](_?[0-9])*/)),
-    scientific_lit: _ => token(choice(/[0-9](_?[0-9])*\.[0-9]?(_?[0-9])*([eE][+-]?[0-9](_?[0-9])*)?/, /[0-9](_?[0-9])*[eE][+-]?[0-9](_?[0-9])*/)),
-    char_lit: $ => seq('\'', choice($.escape_sequence, /[^'\\\n]/), '\''),
-    str_lit: $ => seq('"', repeat(choice($.escape_sequence, token.immediate(prec(1, /[^"\\]+/)))), '"'),
+    number: _ => token(choice(/0[xX][0-9a-fA-F](_?[0-9a-fA-F])*/, /0[oO][0-7](_?[0-7])*/, /0[bB][01](_?[01])*/, /[0-9](_?[0-9])*/)),
+    float: _ => token(choice(/[0-9](_?[0-9])*\.[0-9](_?[0-9])*([eE][+-]?[0-9](_?[0-9])*)?/, /[0-9](_?[0-9])*[eE][+-]?[0-9](_?[0-9])*/)),
+    char: $ => seq('\'', choice($.escape_sequence, /[^'\\\n]/), '\''),
+    string: $ => seq('"', repeat(choice($.escape_sequence, token.immediate(prec(1, /[^"\\]+/)))), '"'),
     escape_sequence: _ => token.immediate(seq('\\', choice(/[\\"'rnt0{]/, /\r?\n\s*/, /x[0-9a-fA-F]{2}/, /u[0-9a-fA-F]{4}/, /u\{[0-9a-fA-F]+\}/))),
-    interpolated_str: $ => seq($._interp_open, repeat(choice($.escape_sequence, $.interpolation, token.immediate(prec(1, /[^"\\\{]+/)))), '"'),
+    interpolated_string: $ => seq($._interp_open, repeat(choice($.escape_sequence, $.interpolation, token.immediate(prec(1, /[^"\\\{]+/)))), '"'),
     _interp_open: _ => token(/[a-z]+!"/),
-    interpolation: $ => seq(token.immediate('{'), $._in_brace, $._term, close($, '}')),
-    name_lit: $ => seq(choice('`', '``'), field('name', $.identifier)),
-    quotation: $ => seq('`', alias($._immediate_lparen, '('), optional(prec(1, seq(field('category', $.identifier), '|'))), sep1(choice($._term, $.tactic), ';'), close($, ')')),
+
+    interpolation: $ => seq(token.immediate('{'), $._in_brace, $._term, close_here($, '{')),
+    name_literal: $ => seq(choice('`', '``'), choice($.identifier, $._antiquotation)),
     line_comment: _ => token(seq('--', /[^\n]*/)),
     identifier: $ => choice($._plain_ident, $._scanned_ident),
     _plain_ident: _ => /[a-zA-Z_][a-zA-Z_0-9'!?]*/,

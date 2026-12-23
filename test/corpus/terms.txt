@@ -7,14 +7,13 @@ Function application
 ---
 
 (module
-  (check
-    term: (app
-      fn: (app
-        fn: (app
-          fn: (identifier)
-          arg: (identifier))
-        arg: (identifier))
-      arg: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (application
+      function: (identifier)
+      argument: (identifier)
+      argument: (identifier)
+      argument: (identifier))))
 
 ==============
 Projection
@@ -25,8 +24,9 @@ Projection
 ---
 
 (module
-  (check
-    term: (identifier)))
+  (hash_command
+    name: (identifier)
+    argument: (identifier)))
 
 ==============
 Projection on parens
@@ -37,12 +37,13 @@ Projection on parens
 ---
 
 (module
-  (check
-    term: (proj
-      term: (paren
-        (app
-          fn: (identifier)
-          arg: (identifier)))
+  (hash_command
+    name: (identifier)
+    argument: (projection
+      term: (parenthesized
+        (application
+          function: (identifier)
+          argument: (identifier)))
       field: (identifier))))
 
 ==============
@@ -54,10 +55,11 @@ Numeric projection
 ---
 
 (module
-  (check
-    term: (proj
+  (hash_command
+    name: (identifier)
+    argument: (projection
       term: (identifier)
-      field: (num_lit))))
+      field: (number))))
 
 ==============
 Arrow type
@@ -68,10 +70,11 @@ Arrow type
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      right: (identifier))))
 
 ==============
 ASCII arrow type
@@ -82,12 +85,13 @@ ASCII arrow type
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (binary_op
-        lhs: (identifier)
-        rhs: (identifier)))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      right: (binary_operation
+        left: (identifier)
+        right: (identifier)))))
 
 ==============
 Addition
@@ -98,10 +102,11 @@ Addition
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      right: (identifier))))
 
 ==============
 Precedence: add over mul
@@ -112,12 +117,13 @@ Precedence: add over mul
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (binary_op
-        lhs: (identifier)
-        rhs: (identifier)))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      right: (binary_operation
+        left: (identifier)
+        right: (identifier)))))
 
 ==============
 Left-associative add
@@ -128,12 +134,13 @@ Left-associative add
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (binary_op
-        lhs: (identifier)
-        rhs: (identifier))
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (binary_operation
+        left: (identifier)
+        right: (identifier))
+      right: (identifier))))
 
 ==============
 Right-associative pow
@@ -144,14 +151,15 @@ Right-associative pow
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      op: (operator)
-      rhs: (binary_op
-        lhs: (identifier)
-        op: (operator)
-        rhs: (identifier)))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (binary_operation
+        left: (identifier)
+        operator: (operator)
+        right: (identifier)))))
 
 ==============
 Iff
@@ -162,10 +170,11 @@ Iff
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      right: (identifier))))
 
 ==============
 Comparison
@@ -176,11 +185,12 @@ Comparison
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      op: (operator)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Membership
@@ -191,11 +201,12 @@ Membership
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      op: (operator)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Negation
@@ -206,9 +217,10 @@ Negation
 ---
 
 (module
-  (check
-    term: (unary_op
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (unary_operation
+      operand: (identifier))))
 
 ==============
 Hole
@@ -219,8 +231,9 @@ Hole
 ---
 
 (module
-  (check
-    term: (hole)))
+  (hash_command
+    name: (identifier)
+    argument: (hole)))
 
 ==============
 Synthetic hole
@@ -231,8 +244,9 @@ Synthetic hole
 ---
 
 (module
-  (check
-    term: (synth_hole)))
+  (hash_command
+    name: (identifier)
+    argument: (synthetic_hole)))
 
 ==============
 Named hole
@@ -243,9 +257,10 @@ Named hole
 ---
 
 (module
-  (check
-    term: (named_hole
-      (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (synthetic_hole
+      name: (identifier))))
 
 ==============
 Type universe
@@ -256,9 +271,10 @@ Type universe
 ---
 
 (module
-  (check
-    term: (type_const
-      (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (sort
+      level: (identifier))))
 
 ==============
 Type star
@@ -269,8 +285,9 @@ Type star
 ---
 
 (module
-  (check
-    term: (type_const)))
+  (hash_command
+    name: (identifier)
+    argument: (sort)))
 
 ==============
 Anonymous constructor
@@ -281,10 +298,11 @@ Anonymous constructor
 ---
 
 (module
-  (check
-    term: (anon_ctor
-      (num_lit)
-      (num_lit)
+  (hash_command
+    name: (identifier)
+    argument: (anonymous_constructor
+      (number)
+      (number)
       (identifier))))
 
 ==============
@@ -296,11 +314,12 @@ List literal
 ---
 
 (module
-  (check
-    term: (list_lit
-      (num_lit)
-      (num_lit)
-      (num_lit))))
+  (hash_command
+    name: (identifier)
+    argument: (list
+      (number)
+      (number)
+      (number))))
 
 ==============
 Parenthesized
@@ -311,11 +330,12 @@ Parenthesized
 ---
 
 (module
-  (check
-    term: (paren
-      (binary_op
-        lhs: (identifier)
-        rhs: (identifier)))))
+  (hash_command
+    name: (identifier)
+    argument: (parenthesized
+      (binary_operation
+        left: (identifier)
+        right: (identifier)))))
 
 ==============
 Type ascription
@@ -326,9 +346,10 @@ Type ascription
 ---
 
 (module
-  (check
-    term: (paren
-      (num_lit)
+  (hash_command
+    name: (identifier)
+    argument: (type_ascription
+      term: (number)
       type: (identifier))))
 
 ==============
@@ -340,9 +361,10 @@ Lambda
 ---
 
 (module
-  (check
-    term: (fun
-      (binders
+  (hash_command
+    name: (identifier)
+    argument: (fun
+      binders: (binders
         (identifier))
       body: (identifier))))
 
@@ -355,15 +377,16 @@ Lambda with type
 ---
 
 (module
-  (check
-    term: (fun
-      (binders
+  (hash_command
+    name: (identifier)
+    argument: (fun
+      binders: (binders
         (explicit_binder
           name: (identifier)
           type: (identifier)))
-      body: (binary_op
-        lhs: (identifier)
-        rhs: (num_lit)))))
+      body: (binary_operation
+        left: (identifier)
+        right: (number)))))
 
 ==============
 Lambda chained
@@ -374,16 +397,17 @@ Lambda chained
 ---
 
 (module
-  (check
-    term: (fun
-      (binders
+  (hash_command
+    name: (identifier)
+    argument: (fun
+      binders: (binders
         (identifier))
       body: (fun
-        (binders
+        binders: (binders
           (identifier))
-        body: (binary_op
-          lhs: (identifier)
-          rhs: (identifier))))))
+        body: (binary_operation
+          left: (identifier)
+          right: (identifier))))))
 
 ==============
 Forall
@@ -394,14 +418,15 @@ Forall
 ---
 
 (module
-  (check
-    term: (forall
-      (binders
+  (hash_command
+    name: (identifier)
+    argument: (forall
+      binders: (binders
         (identifier))
       type: (identifier)
-      body: (binary_op
-        lhs: (identifier)
-        rhs: (identifier)))))
+      body: (binary_operation
+        left: (identifier)
+        right: (identifier)))))
 
 ==============
 Let
@@ -412,13 +437,14 @@ Let
 ---
 
 (module
-  (check
-    term: (let
+  (hash_command
+    name: (identifier)
+    argument: (let
       name: (identifier)
-      value: (num_lit)
-      body: (binary_op
-        lhs: (identifier)
-        rhs: (num_lit)))))
+      value: (number)
+      body: (binary_operation
+        left: (identifier)
+        right: (number)))))
 
 ==============
 Have
@@ -429,8 +455,9 @@ Have
 ---
 
 (module
-  (check
-    term: (have
+  (hash_command
+    name: (identifier)
+    argument: (have
       name: (identifier)
       type: (identifier)
       value: (identifier)
@@ -445,9 +472,10 @@ If-then-else
 ---
 
 (module
-  (check
-    term: (if_then_else
-      cond: (identifier)
+  (hash_command
+    name: (identifier)
+    argument: (if
+      condition: (identifier)
       then: (identifier)
       else: (identifier))))
 
@@ -460,13 +488,15 @@ Match expression
 ---
 
 (module
-  (check
-    term: (match
-      scrutinee: (identifier)
-      (match_alt
-        pattern: (num_lit)
-        body: (num_lit))
-      (match_alt
+  (hash_command
+    name: (identifier)
+    argument: (match
+      (discriminant
+        term: (identifier))
+      (alternative
+        pattern: (number)
+        body: (number))
+      (alternative
         pattern: (identifier)
         body: (identifier)))))
 
@@ -479,13 +509,15 @@ Match with mapsto arrows
 ---
 
 (module
-  (check
-    term: (match
-      scrutinee: (identifier)
-      (match_alt
-        pattern: (num_lit)
-        body: (num_lit))
-      (match_alt
+  (hash_command
+    name: (identifier)
+    argument: (match
+      (discriminant
+        term: (identifier))
+      (alternative
+        pattern: (number)
+        body: (number))
+      (alternative
         pattern: (identifier)
         body: (identifier)))))
 
@@ -498,9 +530,10 @@ By term
 ---
 
 (module
-  (check
-    term: (by
-      stmt: (sorry))))
+  (hash_command
+    name: (identifier)
+    argument: (by
+      (sorry))))
 
 ==============
 Sorry
@@ -511,8 +544,9 @@ Sorry
 ---
 
 (module
-  (check
-    term: (sorry)))
+  (hash_command
+    name: (identifier)
+    argument: (sorry)))
 
 ==============
 Indexed union with membership binder
@@ -523,16 +557,17 @@ Indexed union with membership binder
 ---
 
 (module
-  (check
-    term: (big_op_binder
-      (operator)
-      (binders
+  (hash_command
+    name: (identifier)
+    argument: (big_operator
+      operator: (operator)
+      binders: (binders
         (identifier))
-      rel: (operator)
+      relation: (operator)
       bound: (identifier)
-      body: (app
-        fn: (identifier)
-        arg: (identifier)))))
+      body: (application
+        function: (identifier)
+        argument: (identifier)))))
 
 ==============
 Almost-everywhere quantifier with measure
@@ -543,15 +578,16 @@ Almost-everywhere quantifier with measure
 ---
 
 (module
-  (check
-    term: (big_op_binder
-      (operator)
-      (binders
+  (hash_command
+    name: (identifier)
+    argument: (big_operator
+      operator: (operator)
+      binders: (binders
         (identifier))
       bound: (identifier)
-      body: (app
-        fn: (identifier)
-        arg: (identifier)))))
+      body: (application
+        function: (identifier)
+        argument: (identifier)))))
 
 ==============
 Integral with range and measure
@@ -562,17 +598,18 @@ Integral with range and measure
 ---
 
 (module
-  (check
-    term: (big_op_binder
-      (operator)
-      (binders
+  (hash_command
+    name: (identifier)
+    argument: (big_operator
+      operator: (operator)
+      binders: (binders
         (identifier))
       bound: (identifier)
-      body: (binary_op
-        lhs: (app
-          fn: (identifier)
-          arg: (identifier))
-        rhs: (identifier)))))
+      body: (binary_operation
+        left: (application
+          function: (identifier)
+          argument: (identifier))
+        right: (identifier)))))
 
 ==============
 Iso composition operator
@@ -583,11 +620,12 @@ Iso composition operator
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      op: (operator)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Whiskering and relation operators
@@ -598,11 +636,12 @@ Whiskering and relation operators
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      op: (operator)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Entailment operator
@@ -613,11 +652,12 @@ Entailment operator
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      op: (operator)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Floor and ceiling brackets
@@ -628,11 +668,12 @@ Floor and ceiling brackets
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (floor_lit
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (bracket_notation
         (identifier))
-      rhs: (ceil_lit
+      right: (bracket_notation
         (identifier)))))
 
 ==============
@@ -644,13 +685,14 @@ Norm bars
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (norm_lit
-        (app
-          fn: (identifier)
-          arg: (identifier)))
-      rhs: (norm_lit
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (bracket_notation
+        (application
+          function: (identifier)
+          argument: (identifier)))
+      right: (bracket_notation
         (identifier)))))
 
 ==============
@@ -662,8 +704,9 @@ Double angle bracket constructor
 ---
 
 (module
-  (check
-    term: (dbl_angle_lit
+  (hash_command
+    name: (identifier)
+    argument: (bracket_notation
       (identifier)
       (identifier))))
 
@@ -676,10 +719,11 @@ Positive-part postfix operator
 ---
 
 (module
-  (check
-    term: (postfix_op
-      term: (identifier)
-      op: (operator))))
+  (hash_command
+    name: (identifier)
+    argument: (unary_operation
+      operand: (identifier)
+      operator: (operator))))
 
 ==============
 Symmetric difference operator
@@ -690,11 +734,12 @@ Symmetric difference operator
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      op: (operator)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ====================
 Quantifier with a bound after a type
@@ -708,13 +753,275 @@ theorem a : ∀ᶠ x : ℝ in f, p x := h
   (declaration
     (theorem
       name: (identifier)
-      type: (big_op_binder
-        (operator)
-        (binders
+      type: (big_operator
+        operator: (operator)
+        binders: (binders
           (identifier))
         type: (identifier)
         bound: (identifier)
-        body: (app
-          fn: (identifier)
-          arg: (identifier)))
+        body: (application
+          function: (identifier)
+          argument: (identifier)))
       body: (identifier))))
+
+====================
+Structure instance with nested fields
+====================
+
+def a := { b with x.y := 1, z[0] := 2, w | 0 => c | _ => d }
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (structure_instance
+        source: (identifier)
+        (field_assignment
+          name: (identifier)
+          value: (number))
+        (field_assignment
+          name: (index
+            term: (identifier)
+            index: (number))
+          value: (number))
+        (field_assignment
+          name: (identifier)
+          (alternative
+            pattern: (number)
+            body: (identifier))
+          (alternative
+            pattern: (hole)
+            body: (identifier)))))))
+
+====================
+Inaccessible pattern
+====================
+
+def f : A → B
+  | .(a) => b
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      type: (binary_operation
+        left: (identifier)
+        right: (identifier))
+      (alternative
+        pattern: (inaccessible
+          pattern: (identifier))
+        body: (identifier)))))
+
+====================
+Operator with an index
+====================
+
+#check M →ₗ[R] N
+
+---
+
+(module
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator
+        (identifier))
+      right: (identifier))))
+
+====================
+Hoare triple
+====================
+
+#check ⦃P⦄ x ⦃Q⦄
+
+---
+
+(module
+  (hash_command
+    name: (identifier)
+    argument: (triple
+      precondition: (identifier)
+      program: (identifier)
+      postcondition: (identifier))))
+
+====================
+Pipe projection
+====================
+
+#check a |>.map f |>.b.1
+
+---
+
+(module
+  (hash_command
+    name: (identifier)
+    argument: (pipe_projection
+      term: (pipe_projection
+        term: (identifier)
+        field: (identifier)
+        argument: (identifier))
+      field: (identifier)
+      field: (number))))
+
+====================
+Function with alternatives
+====================
+
+#check fun
+  | 0, x => a
+  | _, _ => b
+
+---
+
+(module
+  (hash_command
+    name: (identifier)
+    argument: (fun
+      (alternative
+        pattern: (number)
+        pattern: (identifier)
+        body: (identifier))
+      (alternative
+        pattern: (hole)
+        pattern: (hole)
+        body: (identifier)))))
+
+====================
+Blocks as operands
+====================
+
+def a := do { b; c } >>= d
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (binary_operation
+        left: (do
+          (identifier)
+          (identifier))
+        operator: (operator)
+        right: (identifier)))))
+
+====================
+Calc
+====================
+
+theorem a : b = d := calc
+  b = c := h
+  _ = d := by simp
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (binary_operation
+        left: (identifier)
+        right: (identifier))
+      body: (calc
+        (calc_step
+          relation: (binary_operation
+            left: (identifier)
+            right: (identifier))
+          proof: (identifier))
+        (calc_step
+          relation: (binary_operation
+            left: (hole)
+            right: (identifier))
+          proof: (by
+            (tactic
+              name: (identifier))))))))
+
+====================
+Named pattern with a proof
+====================
+
+#check match x with | y@h:(z + 1) => a
+
+---
+
+(module
+  (hash_command
+    name: (identifier)
+    argument: (match
+      (discriminant
+        term: (identifier))
+      (alternative
+        pattern: (named_pattern
+          name: (identifier)
+          proof: (identifier)
+          pattern: (parenthesized
+            (binary_operation
+              left: (identifier)
+              right: (number))))
+        body: (identifier)))))
+
+====================
+Macro with a term
+====================
+
+#check binop% f a b
+
+---
+
+(module
+  (hash_command
+    name: (identifier)
+    argument: (application
+      function: (percent_macro
+        name: (identifier))
+      argument: (identifier)
+      argument: (identifier)
+      argument: (identifier))))
+
+====================
+Quotation with a repeated part
+====================
+
+#check `(tactic| simp [$[$x:ident],*])
+
+---
+
+(module
+  (hash_command
+    name: (identifier)
+    argument: (quotation
+      category: (identifier)
+      (tactic
+        name: (identifier)
+        argument: (list
+          (antiquotation
+            (antiquotation
+              name: (identifier)
+              kind: (identifier))
+            (operator)))))))
+
+====================
+Dependent arrow
+====================
+
+#check (x : α) → {y : β} → γ
+
+---
+
+(module
+  (hash_command
+    name: (identifier)
+    argument: (dependent_arrow
+      binder: (explicit_binder
+        name: (identifier)
+        type: (identifier))
+      body: (dependent_arrow
+        binder: (implicit_binder
+          name: (identifier)
+          type: (identifier))
+        body: (identifier)))))

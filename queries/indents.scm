@@ -2,23 +2,19 @@
 [
   (def)
   (theorem)
-  (abbrev)
   (instance)
   (example)
   (axiom)
   (opaque)
-  (constant)
   (structure)
   (inductive)
-  (where_aux_def)
+  (local_definition)
 ] @indent.always
 
 ([
   (def
     type: (_) @indent)
   (theorem
-    type: (_) @indent)
-  (abbrev
     type: (_) @indent)
   (instance
     type: (_) @indent)
@@ -28,44 +24,51 @@
     type: (_) @indent)
   (opaque
     type: (_) @indent)
-  (constant
-    type: (_) @indent)
   (structure
     type: (_) @indent)
   (inductive
     type: (_) @indent)
-  (where_aux_def
+  (local_definition
     type: (_) @indent)
 ]
   (#set! scope "header"))
 
+((binders) @indent
+  (#has-parent? @indent
+    def theorem instance example axiom opaque structure inductive local_definition)
+  (#set! scope "header"))
+
 ([
-  (binders)
   (explicit_binder)
   (implicit_binder)
   (strict_implicit_binder)
   (instance_binder)
 ] @indent
-  (#has-parent? @indent
-    def theorem abbrev instance example axiom opaque constant structure inductive where_aux_def
-    variable)
+  (#has-parent? @indent variable)
   (#set! scope "header"))
 
 [
-  (let)
-  (have)
+  (let
+    !body)
+  (have
+    !body)
   (show)
-  (suffices)
+  (suffices
+    !body)
+  (obtain)
   (forall)
   (exists)
-  (if_then_else)
-  (for_in)
+  (if)
+  (for)
+  (while)
+  (unless)
+  (repeat)
   (try)
   (catch)
   (finally)
   (return)
-  (match_alt)
-  (block_assign)
+  (alternative)
+  (assignment)
   (tactic)
   (set_builder)
   (explicit_binder)
@@ -73,57 +76,72 @@
   (strict_implicit_binder)
   (instance_binder)
   (attributes)
-  (struct_field)
+  (field_assignment)
   (field)
-  (ctor_alt)
-  (macro_cmd)
-  (macro_rules_cmd)
-  (elab_rules_cmd)
-  (syntax_cmd)
-  (notation_decl_cmd)
-  (alias_cmd)
-  (register_cmd)
-  (unif_hint_cmd)
+  (constructor)
+  (macro)
+  (elab)
+  (macro_rules)
+  (elab_rules)
+  (syntax_definition)
+  (notation)
+  (alias)
+  (simproc)
+  (custom_command)
+  (unification_hint)
   (initialize)
-  (eval)
-  (check)
+  (hash_command)
   (decreasing_by)
   (termination_by)
-  (where_decls)
+  (where_declarations)
 ] @indent
 
+; in terms, the lines after a `let` are inside of it
+([
+  (let
+    value: (_) @indent
+    body: (_))
+  (have
+    value: (_) @indent
+    body: (_))
+  (suffices
+    value: (_) @indent
+    body: (_))
+]
+  (#set! scope "header"))
+
 [
-  (app)
-  (paren)
-  (anon_ctor)
-  (list_lit)
-  (array_lit)
+  (application)
+  (parenthesized)
+  (anonymous_constructor)
+  (list)
+  (array)
 ] @indent
 
 ; (`def a := {` and `theorem a : p := calc` open only one scope)
 ([
-  (struct_lit)
+  (structure_instance)
   (calc)
 ] @indent
-  (#not-has-parent? @indent def theorem abbrev instance example where_aux_def))
+  (#not-has-parent? @indent def theorem instance example local_definition))
 
-((struct_lit) @indent
+((structure_instance) @indent
   (#lua-match? @indent "^{ *[^ \n]"))
 
 ((calc) @indent
   (#lua-match? @indent "^calc +[^ \n]"))
 
 ((fun) @indent
-  (#not-has-parent? @indent def theorem abbrev instance example where_aux_def))
+  (#not-has-parent? @indent def theorem instance example local_definition))
 
-((binary_op) @indent
-  (#not-has-parent? @indent binary_op))
+((binary_operation) @indent
+  (#not-has-parent? @indent binary_operation))
 
 ; the items after `· ` are indented by one level, and so are the lines that continue the first one
-(cdot_block) @indent.always
+(tactic_block) @indent.always
 
 [
-  (where_decls)
+  (where_declarations)
   (termination_by)
   (decreasing_by)
   "else"
@@ -143,19 +161,19 @@
 ]
 
 ; the alternatives of `cases x with` are not indented
-(tactic
-  (match_alt) @outdent)
+(with_clause
+  (alternative) @outdent)
 
 ; blocks end with their indentation
 [
   (by)
-  (do_block)
-  (cdot_block)
+  (do)
+  (tactic_block)
   (calc)
-  (where_struct)
-  (where_decls)
+  (where_fields)
+  (where_declarations)
   (match)
-  (struct_lit)
+  (structure_instance)
   (try)
   (catch)
   (finally)
@@ -167,22 +185,20 @@
   (inductive
     "where")
   (inductive
-    (ctor_alt))
+    (constructor))
   (def
-    (match_alt))
-  (abbrev
-    (match_alt))
+    (alternative))
   (theorem
-    (match_alt))
+    (alternative))
   (instance
-    (match_alt))
-  (where_aux_def
-    (match_alt))
+    (alternative))
+  (local_definition
+    (alternative))
 ] @extend
 
 [
-  (str_lit)
-  (interpolated_str)
+  (string)
+  (interpolated_string)
   (raw_string)
   (block_comment)
   (doc_comment)
@@ -194,10 +210,17 @@
 ((identifier) @extend
   (#eq? @extend ""))
 
-; `theorem a (x : A)`
-((where_struct
-  (MISSING "where")) @indent
-  (#set! scope "header"))
+; blocks without anything in them
+[
+  (for
+    "do" .)
+  (while
+    "do" .)
+  (unless
+    "do" .)
+  (if
+    "else" .)
+] @extend
 
 (ERROR
   [
@@ -231,11 +254,23 @@
   ":" .) @indent.always @extend
 
 (ERROR
-  "|" @indent @extend
+  "|"
   [
     "=>"
     "↦"
-  ] .)
+  ] @indent @extend .)
+
+; `theorem a (x : A)`
+(ERROR
+  [
+    "def"
+    "theorem"
+    "lemma"
+    "abbrev"
+    "instance"
+    "example"
+  ]
+  (binders) @indent.always @extend .)
 
 (ERROR
   [
