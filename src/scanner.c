@@ -444,6 +444,12 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
      brackets. If the grammar doesn't allow a command here, the token makes the
      parser recover at the top level instead of reading on. */
   const bool in_code = valid[SCANNED_IDENT] || valid[DEDENT] || valid[NEWLINE] || valid[BLOCK_START] || valid[COMMAND_START];
+  /* So does the end of the file (see below for why this is one by one). */
+  if (eof && nested && in_code) {
+    array_pop(&scanner->indents);
+    lexer->result_symbol = DEDENT;
+    return LAYOUT_TOKEN;
+  }
   bool word_read = false;
   if (newline && indent == 0 && !eof && !minus && in_code && !(valid[DEDENT] && nested && top > 0)) {
     bool command = false;
@@ -490,11 +496,11 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
   }
   if (valid[BLOCK_START] && !eof && (c != '/' )) {
     uint32_t column = newline ? indent : minus ? indent : lexer->get_column(lexer);
-    if (!newline || column > top || (column == top && nested)) {
+    if (newline ? column > top || (column == top && nested) : !is_closer(c) && c != ',') {
       array_push(&scanner->indents, (uint16_t)column | (newline ? COMMA_FLAG : 0));
       EMIT(BLOCK_START);
     }
-    return none;
+    /* Otherwise the block is empty, and the line is an item or the end of an enclosing one. */
   }
   if (!newline) {
     if (valid[DEDENT] && nested && (is_closer(c) || (c == ',' && valid[NEWLINE] && !fields))) {

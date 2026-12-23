@@ -366,18 +366,19 @@ export default grammar({
     _with_pats: $ => prec.right(seq($._pat_atom, repeat(seq(optional('|'), $._pat_atom)))),
     _pat_atom: $ => choice($._term_atom, $.clear_pat),
     _alternatives: $ => prec.right(repeat1(seq('|', field('alt', $._body)))),
-    by: $ => seq('by', $._block_body),
-    do_block: $ => seq('do', $._block_body),
+    // An empty block is valid, and what there is while typing.
+    by: $ => prec.right(seq('by', optional($._block_body))),
+    do_block: $ => prec.right(seq('do', optional($._block_body))),
     // The `do` block is parsed as the last argument of the range, as for `while c do`: telling them apart needs GLR.
     for_in: $ => prec.right(seq('for', sep1($._for_range, ','))),
     _for_range: $ => seq(optional(seq(field('hyp', $.identifier), ':')), field('name', $._pattern_ident), 'in', field('range', $._term)),
     // `catch` and `finally` are siblings of `try` in the block, like `end` for `namespace`: attaching them more than doubles generate time.
-    try: $ => seq('try', $._block_body),
+    try: $ => prec.right(seq('try', optional($._block_body))),
     catch: $ => prec.right(seq('catch', choice(seq($._catch_head, field('handler', $._body)), $._match_alts))),
     _catch_head: $ => seq(field('name', $._pattern_ident), $._darrow),
-    finally: $ => seq('finally', $._block_body),
+    finally: $ => prec.right(seq('finally', optional($._block_body))),
     return: $ => prec.right(seq('return', optional($._term))),
-    calc: $ => seq('calc', $._block_body),
+    calc: $ => prec.right(seq('calc', optional($._block_body))),
 
     _assign_op: _ => choice(':=', '←', '<-'),
     _let_kw: _ => choice('let', 'letI', 'set', 'let_fun'),
