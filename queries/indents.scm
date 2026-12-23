@@ -33,7 +33,10 @@
 ]
   (#set! scope "header"))
 
-((binders) @indent
+([
+  (binders)
+  (specification)
+] @indent
   (#has-parent? @indent
     def theorem instance example axiom opaque structure inductive local_definition)
   (#set! scope "header"))
@@ -87,13 +90,11 @@
   (notation)
   (alias)
   (simproc)
-  (custom_command)
   (unification_hint)
   (initialize)
   (hash_command)
   (decreasing_by)
   (termination_by)
-  (specification)
   (where_declarations)
 ] @indent
 
@@ -111,8 +112,13 @@
 ]
   (#set! scope "header"))
 
+((custom_command) @indent
+  (#not-eq? @indent ""))
+
+((specification) @indent
+  (#has-parent? @indent for while repeat))
+
 [
-  (application)
   (parenthesized)
   (anonymous_constructor)
   (list)
@@ -134,10 +140,23 @@
   (#lua-match? @indent "^calc +[^ \n]"))
 
 ((fun) @indent
+  (#not-has-parent? @indent
+    application binary_operation def theorem instance example local_definition))
+
+; (`foo fun x =>` opens only one scope, unless the `fun` is on a line of its own)
+((application
+  (fun) @indent) @_application
+  (#lua-match? @_application "\n *fun"))
+
+((binary_operation
+  (fun) @indent) @_operation
+  (#lua-match? @_operation "\n *fun"))
+
+((application) @indent
   (#not-has-parent? @indent def theorem instance example local_definition))
 
 ((binary_operation) @indent
-  (#not-has-parent? @indent binary_operation))
+  (#not-has-parent? @indent binary_operation def theorem instance example local_definition))
 
 ; the items after `· ` are indented by one level, and so are the lines that continue the first one
 (tactic_block) @indent.always
@@ -152,15 +171,6 @@
   ")"
   "⟩"
 ] @outdent
-
-[
-  (def
-    "deriving" @outdent)
-  (structure
-    "deriving" @outdent)
-  (inductive
-    "deriving" @outdent)
-]
 
 ; the alternatives of `cases x with` are not indented
 (with_clause
@@ -198,6 +208,43 @@
     (alternative))
 ] @extend
 
+; these as well, if a block in them starts on a line of its own
+([
+  (if)
+  (for)
+  (while)
+  (unless)
+  (alternative)
+  (catch)
+] @extend
+  (#lua-match? @extend "[ \n]do *\n"))
+
+((if) @extend
+  (#lua-match? @extend "[ \n]then *\n"))
+
+((if) @extend
+  (#lua-match? @extend "[ \n]else *\n"))
+
+((repeat) @extend
+  (#lua-match? @extend "^repeat *\n"))
+
+([
+  (alternative)
+  (catch)
+] @extend
+  (#lua-match? @extend "[ \n]=> *\n"))
+
+((alternative) @extend
+  (#lua-match? @extend "[ \n]↦ *\n"))
+
+; nothing follows a `deriving`
+[
+  (structure
+    deriving: (_) @extend.prevent-once .)
+  (inductive
+    deriving: (_) @extend.prevent-once .)
+]
+
 [
   (string)
   (interpolated_string)
@@ -211,6 +258,50 @@
 ; (a missing term is an empty identifier)
 ((identifier) @extend
   (#eq? @extend ""))
+
+; declarations without a value
+[
+  (def
+    ":=" @extend .)
+  (theorem
+    ":=" @extend .)
+  (instance
+    ":=" @extend .)
+  (example
+    ":=" @extend .)
+  (local_definition
+    ":=" @extend .)
+]
+
+([
+  (def
+    ":" @indent @extend .)
+  (theorem
+    ":" @indent @extend .)
+  (instance
+    ":" @indent @extend .)
+  (example
+    ":" @indent @extend .)
+  (local_definition
+    ":" @indent @extend .)
+]
+  (#set! scope "header"))
+
+[
+  (def
+    [
+      (binders)
+      (specification)
+    ] @extend .)
+  (theorem
+    (binders) @extend .)
+  (instance
+    (binders) @extend .)
+  (example
+    (binders) @extend .)
+  (local_definition
+    (binders) @extend .)
+]
 
 ; blocks without anything in them
 [
@@ -274,10 +365,9 @@
   ]
   (binders) @indent.always @extend .)
 
-(ERROR
-  [
-    "("
-    "["
-    "{"
-    "⟨"
-  ] @indent @extend)
+; (the brackets come from the scanner, so they are not a "(" in an `ERROR`)
+((ERROR) @indent @extend
+  (#lua-match? @indent "[%(%[{]$"))
+
+((ERROR) @indent @extend
+  (#lua-match? @indent "⟨$"))
