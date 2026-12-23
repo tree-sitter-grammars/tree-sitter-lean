@@ -504,6 +504,103 @@ theorem a : p := by
                 value: (number))))
           argument: (named_argument
             name: (identifier)
-            value: (identifier))
+            body: (tactic
+              name: (identifier)))
           argument: (list
             (identifier)))))))
+
+================================================================================
+Arguments that are tactics
+================================================================================
+
+example : a := by
+  simp (discharger := intro x; simp) [h]
+  linear_combination (norm := (rw [a]; ring1)) h
+  foo (norm := b)
+
+--------------------------------------------------------------------------------
+
+(module
+  (declaration
+    (example
+      (identifier)
+      (by
+        (tactic
+          (identifier)
+          (named_argument
+            (identifier)
+            (tactic
+              (identifier)
+              (identifier))
+            (tactic
+              (identifier)))
+          (list
+            (identifier)))
+        (tactic
+          (identifier)
+          (application
+            (named_argument
+              (identifier)
+              (tactic_block
+                (tactic
+                  (identifier)
+                  (list
+                    (identifier)))
+                (tactic
+                  (identifier))))
+            (identifier)))
+        (tactic
+          (identifier)
+          (named_argument
+            (identifier)
+            (identifier)))))))
+
+================================================================================
+List of tactics
+================================================================================
+
+example : a := by
+  constructor <;> [skip; apply b] <;> simp
+
+--------------------------------------------------------------------------------
+
+(module
+  (declaration
+    (example
+      (identifier)
+      (by
+        (tactic_combination
+          (tactic_combination
+            (tactic
+              (identifier))
+            (tactic_list
+              (tactic
+                (identifier))
+              (tactic
+                (identifier)
+                (identifier))))
+          (tactic
+            (identifier)))))))
+
+================================================================================
+Names of tactic arguments in a binder
+================================================================================
+
+def f : (norm : Nat) → Nat := norm (disch, x)
+
+--------------------------------------------------------------------------------
+
+(module
+  (declaration
+    (def
+      (identifier)
+      (dependent_arrow
+        (explicit_binder
+          (identifier)
+          (identifier))
+        (identifier))
+      (application
+        (identifier)
+        (tuple
+          (identifier)
+          (identifier))))))

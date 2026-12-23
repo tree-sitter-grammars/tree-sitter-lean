@@ -50,15 +50,15 @@ libraries comes second.
 | --- | --- |
 | Lean's own `src` directory | 98% |
 | Lean's tests | 92% |
-| Mathlib | 78% |
+| Mathlib | 79% |
 
 (December 2026. Lean's tests include some that are not valid.) In the
 others, the errors are usually confined to one declaration. For 97% of the
 files in `src`, the tree also agrees with that of Lean's own parser about
 what belongs together.
 
-Of Lean's syntax, a few rare forms are missing, like the `requires` and
-`ensures` clauses of a declaration. Of Mathlib's, it is mostly notation with
+Of Lean's syntax, a few rare forms are missing, like binders of a structure's
+constructor (`where mk (p) ::`). Of Mathlib's, it is mostly notation with
 brackets or bars of its own, for example `K⟮X⟯`, `|x|`, `𝓝[≠] x`, or
 `{f n | n : ℕ}`.
 

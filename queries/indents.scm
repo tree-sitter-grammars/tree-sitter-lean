@@ -93,6 +93,7 @@
   (hash_command)
   (decreasing_by)
   (termination_by)
+  (specification)
   (where_declarations)
 ] @indent
 
@@ -116,6 +117,7 @@
   (anonymous_constructor)
   (list)
   (array)
+  (tactic_list)
 ] @indent
 
 ; (`def a := {` and `theorem a : p := calc` open only one scope)
