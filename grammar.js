@@ -196,6 +196,7 @@ export default grammar({
     $._op_lbracket, $._op_llie, // the index of an operator
     $._do_lbrace,               // `do { x; y }`
     $._inaccessible_open,       // `.(x)`
+    $._term_expected,           // never returned: after a `:` or `:=`, where the term can be missing
     $._argument_expected,       // never returned: after the name of a tactic like `exact`
     $._block_number,            // never returned: before the block of a tactic, there can be a number
     $._tactic_name,             // never returned: after the name of a tactic that can have alternatives
@@ -294,7 +295,7 @@ export default grammar({
 
     _antiquotation: $ => alias($._name_antiquot, $.antiquotation),
     _name: $ => prec(1, choice($.identifier, $._antiquotation)),
-    _type: $ => choice(seq(':', field('type', $._term)), dead_end($, $._type_follow)),
+    _type: $ => choice(prec.right(seq(':', optional(choice(field('type', $._term), $._term_expected)))), dead_end($, $._type_follow)),
     _type_follow: $ => follow($, $._type, $._after_end),
 
     _universes: $ => seq(token.immediate('.{'), $._in_brace, sep1(field('universe', $._universe), ','), close($, '{')),
@@ -309,10 +310,11 @@ export default grammar({
     _priority: $ => prec.left(seq(field('left', $._config_value), field('operator', choice('+', '-')), field('right', $._config_value))),
     _term_config: $ => seq(alias($._config_lparen, '('), field('name', $.identifier), ':=', field('value', $._term), close($, '(')),
 
-    def: $ => prec.right(seq(choice('def', 'abbrev'), $._signature, repeat($.specification), $._value, optional($._deriving))),
-    theorem: $ => prec.right(seq(choice('theorem', 'lemma'), $._signature, $._value)),
-    example: $ => prec.right(seq('example', $._signature_start, optional(field('binders', $.binders)), optional($._type), $._value)),
-    instance: $ => prec.right(seq('instance', $._instance_head, $._value)),
+    // The value isn't optional in Lean, nor what follows the `:` and `:=`, but they are missing while they are typed.
+    def: $ => prec.right(seq(choice('def', 'abbrev'), $._signature, repeat($.specification), optional($._value), optional($._deriving))),
+    theorem: $ => prec.right(seq(choice('theorem', 'lemma'), $._signature, optional($._value))),
+    example: $ => prec.right(seq('example', $._signature_start, optional(field('binders', $.binders)), optional($._type), optional($._value))),
+    instance: $ => prec.right(seq('instance', $._instance_head, optional($._value))),
     _instance_head: $ => seq($._signature_start, repeat($.config), optional(seq(field('name', $._name), optional($._universes))), optional(field('binders', $.binders)), $._type),
     axiom: $ => seq('axiom', $._plain_signature),
     opaque: $ => prec.right(seq('opaque', $._signature, optional($._value))),
@@ -322,7 +324,7 @@ export default grammar({
     _value_follow: $ => follow($, $._declaration_value, $._after_end, '<|>', '..'),
     _value_sign: $ => seq($._value_start, ':='),
     _declaration_value: $ => prec.right(seq(
-      choice(seq($._value_sign, field('body', $._body)), seq($._value_start, choice($._term_alternatives, $.where_fields))),
+      choice(prec.right(seq($._value_sign, optional(choice(field('body', $._body), $._term_expected)))), seq($._value_start, choice($._term_alternatives, $.where_fields))),
       repeat(choice($.where_declarations, $.termination_by, $.decreasing_by, $.fixpoint)))),
     termination_by: $ => prec.right(seq(choice('termination_by', 'termination_by?'), optional('structural'),
       optional($._measure))),

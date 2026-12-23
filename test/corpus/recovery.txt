@@ -39,13 +39,17 @@ theorem b : q := rfl
 ---
 
 (module
-  (ERROR
-    (identifier)
-    (explicit_binder
+  (declaration
+    (theorem
       name: (identifier)
-      type: (identifier))
-    name: (identifier)
-    type: (identifier))
+      binders: (binders
+        (explicit_binder
+          name: (identifier)
+          type: (identifier))
+        (explicit_binder
+          name: (identifier)
+          type: (identifier)
+          (MISSING ")")))))
   (declaration
     (theorem
       name: (identifier)
@@ -63,16 +67,20 @@ lemma b : q := rfl
 ---
 
 (module
-  (ERROR
-    (identifier)
-    (explicit_binder
+  (declaration
+    (theorem
       name: (identifier)
-      type: (identifier))
-    (explicit_binder
-      name: (identifier)
-      type: (identifier))
-    name: (identifier)
-    type: (identifier))
+      binders: (binders
+        (explicit_binder
+          name: (identifier)
+          type: (identifier))
+        (explicit_binder
+          name: (identifier)
+          type: (identifier))
+        (explicit_binder
+          name: (identifier)
+          type: (identifier)
+          (MISSING ")")))))
   (declaration
     (theorem
       name: (identifier)
@@ -93,9 +101,7 @@ theorem b : q := rfl
   (declaration
     (theorem
       name: (identifier)
-      type: (identifier)
-      body: (identifier
-        (MISSING _plain_ident))))
+      type: (identifier)))
   (declaration
     (theorem
       name: (identifier)
