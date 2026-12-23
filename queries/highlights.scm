@@ -1,56 +1,48 @@
-; Highlight queries for tree-sitter-lean.
-;
-; Capture names follow the nvim-treesitter capture convention, which maps
-; back to Lean's SemanticTokenType vocabulary (see
-;   lean4/src/Lean/Data/Lsp/LanguageFeatures.lean
-; for the authoritative list). When the Lean LSP server is attached, its
-; semantic tokens take precedence over these queries at runtime; the
-; queries provide the floor for offline/cold-start highlighting.
+; Identifiers
+(identifier) @variable
 
-; ---------- comments ------------------------------------------------------
+((identifier) @variable.builtin
+  (#eq? @variable.builtin "this"))
 
-(line_comment)        @comment
-(block_comment)       @comment
-(doc_comment)         @comment.documentation
-(module_doc_comment)  @comment.documentation
-
-; ---------- literals ------------------------------------------------------
-
-(num_lit)             @number
-(scientific_lit)      @number.float
-(char_lit)            @character
-(str_lit)             @string
-(raw_string)          @string.special
-(interpolated_str)    @string
-(escape_sequence)     @string.escape
-(name_lit)            @string.special.symbol
-
-(true_const)          @boolean
-(false_const)         @boolean
-
-((sorry) @keyword.exception)    ; Lean tags `sorry`/`admit` as leanSorryLike
-
-; ---------- type-level constants ------------------------------------------
-
-(type_const)          @type.builtin
-(sort_const)          @type.builtin
-(prop_const)          @type.builtin
-
-; ---------- identifiers ---------------------------------------------------
-
-; Plain identifier — default to variable. More-specific queries below
-; override for declaration names, types, etc.
-(identifier)          @variable
-
-; Holes & meta-variables.
 [
   (hole)
   (synth_hole)
-  (cdot)
-  (goal_const)
-] @variable.builtin
-(named_hole (identifier) @variable.builtin)
-(antiquot) @variable.builtin
+] @character.special
+
+(named_hole) @variable.builtin
+
+(goal_const) @variable.builtin
+
+; `(· + 1)`
+(cdot) @variable.parameter.builtin
+
+(antiquot) @variable.parameter
+
+(antiquot
+  kind: (identifier) @type)
+
+; Literals
+(num_lit) @number
+
+(scientific_lit) @number.float
+
+(char_lit) @character
+
+[
+  (str_lit)
+  (raw_string)
+  (interpolated_str)
+] @string
+
+(escape_sequence) @string.escape
+
+(name_lit
+  name: (identifier) @string.special.symbol) @string.special.symbol
+
+[
+  "true"
+  "false"
+] @boolean
 
 [
   (bot_const)
@@ -58,136 +50,251 @@
   (empty_const)
 ] @constant.builtin
 
-(dot_ident name: (identifier) @constructor)
-
-; ---------- declaration names --------------------------------------------
-
-(def           name: (identifier) @function)
-(theorem       name: (identifier) @function)
-(abbrev        name: (identifier) @function)
-(opaque        name: (identifier) @function)
-(constant      name: (identifier) @function)
-(axiom         name: (identifier) @function)
-(instance      name: (identifier) @function)
-(alias_cmd     name: (identifier) @function)
-(initialize    name: (identifier) @function)
-(where_aux_def name: (identifier) @function)
-
-(structure name: (identifier) @type)
-(inductive name: (identifier) @type)
-
-(ctor       name: (identifier) @constructor)
-(ctor_alt   name: (identifier) @constructor)
-
-(field        name: (identifier) @property)
-(struct_field name: (identifier) @property)
-
-; Namespace / section names.
-(namespace name: (identifier) @module)
-(section   name: (identifier) @module)
-(end       name: (identifier) @module)
-
-; Universe names.
-(universe  name: (identifier) @type)
-
-; Import paths.
-(import    name: (identifier) @module)
-(open      namespace: (identifier) @module)
-(open      only: (identifier)      @function)
-(open      scoped: (identifier)    @module)
-(export    namespace: (identifier) @module)
-(export    only: (identifier)      @function)
-
-; Attribute and option names.
-(attributes name: (identifier) @attribute)
-(attribute_cmd name: (identifier) @attribute)
-(set_option name: (identifier) @variable.member)
-
-; Projection / field access.
-(proj field: (identifier) @variable.member)
-(proj field: (num_lit)    @number)
-
-; Binders and named-argument labels.
-(binders                (identifier)       @variable.parameter)
-(explicit_binder        name: (identifier) @variable.parameter)
-(implicit_binder        name: (identifier) @variable.parameter)
-(strict_implicit_binder name: (identifier) @variable.parameter)
-(instance_binder        name: (identifier) @variable.parameter)
-(paren arg_name: (identifier) @variable.parameter)
-
-; Function call: highlight the called name as @function when it's a
-; bare identifier. Tactics are parsed like function calls.
-(app fn: (identifier) @function.call)
-(by         stmt: (identifier) @function.call)
-(cdot_block stmt: (identifier) @function.call)
-(tactic   tactic: (identifier) @function.call)
-
-; Tactics that structure a proof.
-(app fn: (identifier) @keyword
-  (#any-of? @keyword "cases" "rcases" "induction" "case" "exact"))
-(tactic tactic: (identifier) @keyword
-  (#any-of? @keyword "constructor" "first" "conv" "ext"))
-
-; ---------- keywords ------------------------------------------------------
-
-; Module-system keywords. `module`/`prelude`/`public`/`meta`/`all` each
-; have a same-named rule wrapping the literal, so we query the rules
-; rather than the bare strings.
+; Types
 [
-  (moduleTk)
-  (prelude)
-  (public)
-  (meta)
-  (all)
-  "import"
-] @keyword.import
+  (type_const)
+  (sort_const)
+  (prop_const)
+  "True"
+  "False"
+] @type.builtin
+
+(universe
+  name: (identifier) @type)
 
 [
-  "def"
-  "theorem"
-  "lemma"
-  "example"
-  "abbrev"
-  "instance"
-  "axiom"
-  "opaque"
-  "constant"
-  "alias"
+  (axiom
+    type: (identifier) @type)
+  (def
+    type: (identifier) @type)
+  (abbrev
+    type: (identifier) @type)
+  (opaque
+    type: (identifier) @type)
+  (instance
+    type: (identifier) @type)
+  (field
+    type: (identifier) @type)
+  (let
+    type: (identifier) @type)
+  (explicit_binder
+    type: (identifier) @type)
+  (implicit_binder
+    type: (identifier) @type)
+  (strict_implicit_binder
+    type: (identifier) @type)
+  (instance_binder
+    type: (identifier) @type)
+]
+
+; Functions
+; (Tactics are parsed like function calls.)
+(app
+  fn: (identifier) @function.call)
+
+(by
+  stmt: (identifier) @function.call)
+
+(cdot_block
+  stmt: (identifier) @function.call)
+
+(tactic
+  tactic: (identifier) @function.call)
+
+(app
+  fn: (identifier) @keyword.conditional
+  (#any-of? @keyword.conditional "cases" "rcases" "induction" "by_cases"))
+
+(match_alt
+  pattern: (app
+    fn: (identifier) @constructor))
+
+(pct_macro
+  name: (identifier) @function.macro
+  "%" @function.macro)
+
+; Applied types
+[
+  (def
+    type: (app
+      fn: (identifier) @type))
+  (abbrev
+    type: (app
+      fn: (identifier) @type))
+  (instance
+    type: (app
+      fn: (identifier) @type))
+  (field
+    type: (app
+      fn: (identifier) @type))
+  (explicit_binder
+    type: (app
+      fn: (identifier) @type))
+  (implicit_binder
+    type: (app
+      fn: (identifier) @type))
+  (instance_binder
+    type: (app
+      fn: (identifier) @type))
+]
+
+(structure
+  "extends"
+  (identifier) @type)
+
+(structure
+  "extends"
+  (app
+    fn: (identifier) @type))
+
+; Declarations
+[
+  (def
+    name: (identifier) @function)
+  (theorem
+    name: (identifier) @function)
+  (abbrev
+    name: (identifier) @function)
+  (opaque
+    name: (identifier) @function)
+  (constant
+    name: (identifier) @function)
+  (axiom
+    name: (identifier) @function)
+  (instance
+    name: (identifier) @function)
+  (alias_cmd
+    name: (identifier) @function)
+  (where_aux_def
+    name: (identifier) @function)
+]
+
+(initialize
+  name: (identifier) @variable)
+
+(structure
+  name: (identifier) @type.definition)
+
+(inductive
+  name: (identifier) @type.definition)
+
+[
+  (ctor
+    name: (identifier) @constructor)
+  (ctor_alt
+    name: (identifier) @constructor)
+  (dot_ident
+    name: (identifier) @constructor)
+]
+
+; Fields
+(field
+  name: (identifier) @variable.member)
+
+(struct_field
+  name: (identifier) @variable.member)
+
+(proj
+  field: (identifier) @variable.member)
+
+; Parameters
+(binders
+  (identifier) @variable.parameter)
+
+[
+  (explicit_binder
+    name: (identifier) @variable.parameter)
+  (implicit_binder
+    name: (identifier) @variable.parameter)
+  (strict_implicit_binder
+    name: (identifier) @variable.parameter)
+  (instance_binder
+    name: (identifier) @variable.parameter)
+  (anon_ctor_binder
+    (identifier) @variable.parameter)
+  (tuple_binder
+    (identifier) @variable.parameter)
+  (paren
+    arg_name: (identifier) @variable.parameter)
+]
+
+; Modules and namespaces
+[
+  (import
+    name: (identifier) @module)
+  (namespace
+    name: (identifier) @module)
+  (section
+    name: (identifier) @module)
+  (public_section
+    name: (identifier) @module)
+  (end
+    name: (identifier) @module)
+  (open
+    namespace: (identifier) @module)
+  (open
+    scoped: (identifier) @module)
+  (export
+    namespace: (identifier) @module)
+]
+
+; Attributes and options
+(attributes
+  name: (identifier) @attribute)
+
+(attribute_cmd
+  name: (identifier) @attribute)
+
+(set_option
+  name: (identifier) @property)
+
+[
+  "priority"
+  "name"
+  "kind"
+  "behavior"
+  "motive"
+] @property
+
+; Keywords
+[
+  "attribute"
+  "at"
+  "by"
+  "calc"
+  "decreasing_by"
+  "deriving"
+  "end"
+  "extends"
+  "from"
+  "generalizing"
+  "have"
+  "have'"
+  "haveI"
+  "in"
+  "include"
   "initialize"
   "builtin_initialize"
-  (mutual)
-] @keyword
-
-[
-  "structure"
-  "inductive"
-  "coinductive"
-  "class"
-] @keyword.type
-
-[
-  "namespace"
-  "section"
-  "end"
-  "variable"
+  "let"
+  "letI"
+  "let_fun"
+  "obtain"
   "omit"
-  "include"
-  "universe"
-  "universes"
-  "open"
-  "hiding"
-  "renaming"
-  "export"
-  "extends"
-  "deriving"
-  "where"
-  "attribute"
-  "set_option"
+  "section"
+  "set"
+  "show"
+  "structural"
+  "suffices"
   "termination_by"
   "termination_by?"
-  "structural"
-  "decreasing_by"
-  "in"
+  "universe"
+  "universes"
+  "using"
+  "variable"
+  "where"
+  "with"
+  "do"
+  (mutual)
 ] @keyword
 
 [
@@ -218,12 +325,42 @@
 ] @keyword
 
 [
-  "priority"
-  "name"
-  "kind"
-  "behavior"
-  "motive"
-] @attribute
+  "def"
+  "theorem"
+  "lemma"
+  "example"
+  "abbrev"
+  "instance"
+  "axiom"
+  "opaque"
+  "constant"
+  "alias"
+  "fun"
+  "λ"
+] @keyword.function
+
+[
+  "structure"
+  "inductive"
+  "coinductive"
+  "class"
+  "namespace"
+] @keyword.type
+
+; (`deriving instance` and `class inductive`)
+(deriving_cmd
+  "instance" @keyword)
+
+[
+  "import"
+  "open"
+  "export"
+  "hiding"
+  "renaming"
+  (moduleTk)
+  (prelude)
+  (all)
+] @keyword.import
 
 [
   "noncomputable"
@@ -236,8 +373,42 @@
   "rec"
   "scoped"
   "local"
+  (public)
+  (meta)
 ] @keyword.modifier
 
+[
+  "if"
+  "bif"
+  "then"
+  "else"
+  "match"
+] @keyword.conditional
+
+(match
+  "with" @keyword.conditional)
+
+(for_in
+  [
+    "for"
+    "in"
+  ] @keyword.repeat)
+
+"return" @keyword.return
+
+[
+  "try"
+  "catch"
+  "finally"
+  (sorry)
+] @keyword.exception
+
+[
+  "forall"
+  "exists"
+] @keyword.operator
+
+; Interactive commands and checks
 [
   "#check"
   "#check_failure"
@@ -246,94 +417,141 @@
   "#print_axioms"
   "#reduce"
   "#synth"
-  "#exit"
   "#version"
   "assert_exists"
   "assert_not_exists"
   "assert_not_imported"
   "check_assertions"
+] @keyword.debug
+
+[
+  "#exit"
+  "set_option"
 ] @keyword.directive
 
+; Operators
+; (Those that are also used in other syntax are anonymous nodes.)
 [
-  "fun"
-  "λ"
-] @keyword.function
-
-[
-  "let"
-  "letI"
-  "let_fun"
-  "set"
-  "obtain"
-  "have"
-  "have'"
-  "haveI"
-  "suffices"
-  "show"
-  "from"
-  "using"
-  "generalizing"
-  "at"
-  "by"
-  "do"
-  "calc"
-] @keyword
-
-[
-  "if"
-  "bif"
-  "then"
-  "else"
-  "match"
-  "with"
-] @keyword.conditional
-
-(for_in ["for" "in"] @keyword.repeat)
-
-"return" @keyword.return
-
-[
-  "try"
-  "catch"
-  "finally"
-] @keyword.exception
-
-[
-  "forall"
+  (operator)
+  (star)
+  (rest_pat)
+  ":="
+  "←"
+  "<-"
+  "="
+  "↔"
+  "||"
+  "&&"
+  "¬"
+  "!"
+  "￢"
+  "~~~"
+  "+"
+  "-"
+  "*"
+  "%"
+  "∂"
+  "#"
+  "$"
+  "<;>"
+  "<|>"
+  "|>."
   "∀"
-  "exists"
   "∃"
   "Σ"
   "Σ'"
   "Π"
-] @keyword.operator
-
-; ---------- operators -----------------------------------------------------
-
-; Most operators are a named node; those that the grammar also uses for
-; something else are plain tokens.
-(operator) @operator
-
-[
-  "→" "->" "↔" "↦" "=>" "←" "<-"
-  "||" "&&" "¬" "!" "￢" "~~~"
-  "=" "::" "+" "-" "*" "%" "∂" "$" "<;>" "<|>" "|>."
-  "↑" "↓" "↥" "↧" "↾" "↿" "⇑" "√" "⅟" "⋃₀" "⋂₀"
-  "@" "@&" "*..." "*...="
+  "↑"
+  "↓"
+  "↥"
+  "↧"
+  "↾"
+  "↿"
+  "⇑"
+  "√"
+  "⅟"
+  "⋃₀"
+  "⋂₀"
+  "@"
+  "@&"
+  "*..."
+  "*...="
 ] @operator
 
-(star) @operator
-(rest_pat) @operator
+(binary_op
+  op: "::" @operator)
 
-; ---------- punctuation ---------------------------------------------------
-
-[":=" ":"] @operator
-["," ";" "|" "." "//"] @punctuation.delimiter
+; Punctuation
 [
-  "(" ")" "{" "}" "[" "]" "⟨" "⟩" "⦃" "⦄" "{{" "}}" "#[" ".{"
-  "‹" "›" "⟦" "⟧" "⟪" "⟫" "⁅" "⁆" "⌊" "⌋" "⌋₊" "⌈" "⌉" "⌉₊" "‖" "‖₊" "‖ₑ"
+  ","
+  ";"
+  "."
+  ":"
+  "|"
+  "//"
+  "→"
+  "->"
+  "=>"
+  "↦"
+] @punctuation.delimiter
+
+(ctor
+  "::" @punctuation.delimiter)
+
+[
+  "("
+  ")"
+  "["
+  "]"
+  "{"
+  "}"
+  "{{"
+  "}}"
+  "⦃"
+  "⦄"
+  "⟨"
+  "⟩"
+  "@["
+  "#["
+  ".{"
+  "‹"
+  "›"
+  "⟦"
+  "⟧"
+  "⟪"
+  "⟫"
+  "⁅"
+  "⁆"
+  "⌊"
+  "⌋"
+  "⌋₊"
+  "⌈"
+  "⌉"
+  "⌉₊"
+  "‖"
+  "‖₊"
+  "‖ₑ"
 ] @punctuation.bracket
-(cdot_block "·" @punctuation.special)
-(attributes ["@[" "]"] @attribute)
-(interpolation ["{" "}"] @punctuation.special)
-(quotation "`" @punctuation.special)
+
+(cdot_block
+  "·" @punctuation.special)
+
+(interpolation
+  [
+    "{"
+    "}"
+  ] @punctuation.special)
+
+(quotation
+  "`" @punctuation.special)
+
+; Comments
+[
+  (line_comment)
+  (block_comment)
+] @comment @spell
+
+[
+  (doc_comment)
+  (module_doc_comment)
+] @comment.documentation @spell
