@@ -36,12 +36,12 @@ enum TokenType {
   LFLOOR, LCEIL, LLIE, LINNER, LCORNER, LNORM,
   IMMEDIATE_LPAREN, IMMEDIATE_LBRACKET,
   TRIPLE_OPEN, NEG_SUCC_OPEN, NEG_SUCC_CLOSE, QUOTED_LPAREN, BINDER_LPAREN, BINDER_LBRACKET, BINDER_LBRACE, CONFIG_LPAREN,
-  FIELDS_LBRACE, UPDATE_LBRACE,
+  TACTIC_LPAREN, FIELDS_LBRACE, UPDATE_LBRACE,
   CLOSE,
   INDENT, ITEMS_START, DEDENT, NEWLINE, BLOCK_START, CALC_START, FIELDS_START, COMMAND_START, END_OF_FILE,
   IN_PAREN, IN_BRACKET, IN_BRACE, HEAD_START, HEAD_END, IF_START, IF_LET_START, TRY_START, LOOP_START, LET_SEMICOLON, LET_START, SIGNATURE_START, VALUE_START,
   ALTERNATIVES_START, ALTERNATIVES_END, REC, NAME_START, PATTERN_START, NO_ARROW, BINDERS_START, BINDERS_END, MORE_BINDERS, ANTIQUOT_KIND, OP_LBRACKET, OP_LLIE, DO_LBRACE, INACCESSIBLE_OPEN, ARGUMENT_EXPECTED, BLOCK_NUMBER, TACTIC_NAME, MESSAGE_EXPECTED, MESSAGE_START, PATTERN_BAR, COMMAND_EXPECTED,
-  ELSE, ELSE_IF, LOOP_DO, ELSE_BAR, DOT, INTERPOLATION_QUOTE, PERCENT, TERM_TACTIC, INDUCTION_TACTIC, BLOCK_TACTIC,
+  ELSE, ELSE_IF, LOOP_DO, GIVEN, SPECIFICATION_NAME, ELSE_BAR, DOT, INTERPOLATION_QUOTE, PERCENT, TERM_TACTIC, INDUCTION_TACTIC, BLOCK_TACTIC,
   UNCLOSED, MISSING_CLOSE, ABANDONED_ITEM, ABANDONED_COMMAND, NEVER, ERROR_SENTINEL,
 };
 
@@ -618,11 +618,17 @@ static bool at_config(TSLexer *lexer) {
   return lexer->lookahead == '=';
 }
 
-/* After a `(`: do the names of a binder follow? In a term, it has to be one of `(x : α) → β`. */
-static bool at_binder(TSLexer *lexer, bool pattern, bool arrow) {
-  char word[32] = {0};
+/*
+ * After a `(`: do the names of a binder follow? In a term, it has to be one of `(x : α) → β`. `word` is the first
+ * name if it has been read already, or empty.
+ */
+static bool at_binder(TSLexer *lexer, char word[32], bool pattern, bool arrow) {
   bool constructor = false; /* `(some x)` */
   unsigned names = 0;
+  if (word[0]) {
+    if (lexer->lookahead == '.' || is_term_word(word)) return false;
+    names = 1;
+  }
   for (;; names++) {
     if (names == 1) constructor = !strcmp(word, "some") || !strcmp(word, "succ");
     while (is_space(lexer->lookahead)) advance(lexer);
@@ -639,6 +645,28 @@ static bool at_binder(TSLexer *lexer, bool pattern, bool arrow) {
   if (lexer->lookahead == '=') return pattern;
   if (lexer->lookahead == ':') return false;
   return pattern || (skip_to_close(lexer) && at_arrow(lexer, arrow));
+}
+
+/*
+ * After a `(` and a name: is this an argument like `discharger := simp; rfl`, whose value is a list of tactics, or a
+ * binder?
+ */
+static bool is_tactic_config_word(const char *w) { return !strcmp(w, "discharger") || !strcmp(w, "disch") || !strcmp(w, "norm"); }
+static enum TokenType tactic_config_kind(TSLexer *lexer, char word[32], bool binder, bool arrow) {
+  const bool norm = !strcmp(word, "norm");
+  while (is_space(lexer->lookahead)) advance(lexer);
+  if (lexer->lookahead != ':') return binder && at_binder(lexer, word, false, arrow) ? BINDER_LPAREN : LPAREN;
+  advance(lexer);
+  if (lexer->lookahead != '=') return binder && skip_to_close(lexer) && at_arrow(lexer, arrow) ? BINDER_LPAREN : LPAREN;
+  if (!norm) return TACTIC_LPAREN;
+  /* This can also be a term, so look for something that only tactics have. */
+  for (int n = 0, depth = 0; n < MAX_LOOKAHEAD && !lexer->eof(lexer); n++) {
+    const int32_t c = look(lexer, word);
+    if (is_opener(c)) depth++;
+    else if (closer_kind(c)) { if (depth-- == 0) break; }
+    else if (c == ';') return TACTIC_LPAREN;
+  }
+  return LPAREN;
 }
 
 /* Skip the rest of a bracket. Were there commas in it? */
@@ -1152,6 +1180,25 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
       if (value) { scanner->open.size = find_mark(scanner, K_SIGNATURE); EMIT(VALUE_START); }
       if (c == ':') return LAYOUT_STOP;
     }
+    /* `def f : T⏎  requires p⏎  ensures x => q := …`, `for x in xs invariant … do` */
+    if (valid[SPECIFICATION_NAME] && (c == 'r' || c == 'e' || c == 't' || c == 'g' || c == 'i' || c == 'd')) {
+      static const char *const contracts[] = {"requires", "ensures", "throws", "given", NULL};
+      READ_WORD();
+      const bool loop = !strcmp(word, "invariant") || !strcmp(word, "decreasing");
+      if ((loop || is_one_of(word, contracts)) && (lexer->lookahead == ' ' || lexer->lookahead == '\n')) {
+        /* `repeat` can have these as well, but nothing else before its body. */
+        const bool repeat = loop && valid[BLOCK_START];
+        uint32_t i = scanner->open.size - 1;
+        while (i > inner && *array_get(&scanner->open, i) != bracket(loop ? K_LOOP : K_SIGNATURE)) i--;
+        if (repeat || i > inner) {
+          if (comment) return LAYOUT_STOP;
+          if (repeat) array_push(&scanner->open, bracket(K_LOOP));
+          else scanner->open.size = i + 1;
+          EMIT_WORD(word[0] == 'g' ? GIVEN : SPECIFICATION_NAME);
+        }
+        if (i < inner && block && valid[DEDENT] && find_mark(scanner, loop ? K_LOOP : K_SIGNATURE)) { POP(); EMIT(DEDENT); }
+      }
+    }
     if ((valid[TERM_TACTIC] || valid[BLOCK_TACTIC]) && c >= 'a' && c <= 'z' && !(newline && (valid[NEWLINE] || valid[BLOCK_START]))) {
       READ_WORD();
       if (lexer->lookahead != '.') {
@@ -1194,7 +1241,14 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
       }
       else if (c == ':' || c == '|' || c == '+' || c == '-' || c == '=' || c == 0x2190) return LAYOUT_STOP;
       /* `tfae_have 1 → 2⏎| h => …` */
-      array_push(&scanner->open, bracket(is_digit_ascii(c) ? K_NAME : K_PATTERN));
+      bool number = is_digit_ascii(c);
+      if (number) {
+        /* `let 0 ← x | y` */
+        while (is_digit_ascii(lexer->lookahead)) advance(lexer);
+        while (lexer->lookahead == ' ') advance(lexer);
+        number = lexer->lookahead != 0x2190;
+      }
+      array_push(&scanner->open, bracket(number ? K_NAME : K_PATTERN));
       EMIT(PATTERN_START);
     }
   }
@@ -1654,11 +1708,19 @@ opening:
         array_push(&scanner->open, bracket(K_PAREN));
         EMIT(CONFIG_LPAREN);
       }
-      if (c == '(' && t == LPAREN && valid[BINDER_LPAREN] && (!valid[LPAREN] || ((binders || !valid[DEDENT]) && at_binder(lexer, binders, !valid[NO_ARROW])))) t = BINDER_LPAREN;
+      char name[32] = {0};
+      if (t == LPAREN && valid[TACTIC_LPAREN] && valid[LPAREN] && !binders && (lexer->lookahead == 'd' || lexer->lookahead == 'n')) {
+        scan_word(lexer, name);
+        if (is_tactic_config_word(name)) {
+          array_push(&scanner->open, bracket(K_PAREN));
+          EMIT(tactic_config_kind(lexer, name, valid[BINDER_LPAREN] && !valid[DEDENT], !valid[NO_ARROW]));
+        }
+      }
+      if (c == '(' && t == LPAREN && valid[BINDER_LPAREN] && (!valid[LPAREN] || ((binders || !valid[DEDENT]) && at_binder(lexer, name, binders, !valid[NO_ARROW])))) t = BINDER_LPAREN;
       if (c == '[' && t == LBRACKET && valid[BINDER_LBRACKET]
           && (!valid[LBRACKET] || binders
               || (lexer->lookahead >= 'A' && lexer->lookahead <= 'Z' && !has_comma(lexer) && at_arrow(lexer, true)))) t = BINDER_LBRACKET;
-      if (c == 0x2983 && valid[TRIPLE_OPEN] && (!valid[LSTRICT] || (valid[LPAREN] && !binders && !at_binder(lexer, false, true)))) t = TRIPLE_OPEN;
+      if (c == 0x2983 && valid[TRIPLE_OPEN] && (!valid[LSTRICT] || (valid[LPAREN] && !binders && !at_binder(lexer, name, false, true)))) t = TRIPLE_OPEN;
       if (!valid[t]) return LAYOUT_STOP;
       array_push(&scanner->open, bracket(brackets[i].kind));
       EMIT(t);
@@ -1671,10 +1733,11 @@ opening:
         array_push(&scanner->open, bracket(K_BRACE));
         EMIT(DO_LBRACE);
       }
+      char name[32] = {0};
       if (valid[LBRACES] && lexer->lookahead == '{') {
         advance(lexer);
         lexer->mark_end(lexer);
-        if (!valid[LBRACE] || binders || at_binder(lexer, true, true)) { array_push(&scanner->open, bracket(K_BRACES)); EMIT(LBRACES); }
+        if (!valid[LBRACE] || binders || at_binder(lexer, name, true, true)) { array_push(&scanner->open, bracket(K_BRACES)); EMIT(LBRACES); }
         return LAYOUT_STOP;
       }
       enum TokenType t = valid[LBRACE] ? brace_kind(lexer, binders) : BINDER_LBRACE;
