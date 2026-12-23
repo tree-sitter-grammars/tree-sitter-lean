@@ -128,3 +128,82 @@ def f := match x with
         (match_alt
           pattern: (identifier)
           body: (identifier))))))
+
+====================
+Unicode identifier at the start of a line
+====================
+
+theorem a : p :=
+c₁
+
+theorem b : p :=
+h.symm
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier)))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
+
+====================
+Where in the column of the block before it
+====================
+
+def a : m b := do
+  match c with
+  | _ => return d
+  where
+  f : b := e
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      type: (app
+        fn: (identifier)
+        arg: (identifier))
+      body: (do_block
+        stmt: (match
+          scrutinee: (identifier)
+          (match_alt
+            pattern: (hole)
+            body: (return
+              (identifier)))))
+      (where_decls
+        (where_aux_def
+          name: (identifier)
+          type: (identifier)
+          body: (identifier))))))
+
+====================
+Doc comment in column 0 in an attribute
+====================
+
+@[to_additive (attr := simp)
+/-- doc -/]
+theorem a : p := rfl
+
+---
+
+(module
+  (declaration
+    (attributes
+      name: (identifier)
+      arg: (paren
+        arg_name: (identifier)
+        arg_value: (identifier))
+      (doc_comment))
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))

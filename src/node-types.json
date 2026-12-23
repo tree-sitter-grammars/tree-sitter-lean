@@ -1203,6 +1203,10 @@
           "named": true
         },
         {
+          "type": "hole",
+          "named": true
+        },
+        {
           "type": "identifier",
           "named": true
         },
@@ -1238,7 +1242,183 @@
             "named": true
           },
           {
+            "type": "anon_subterm",
+            "named": true
+          },
+          {
+            "type": "antiquot",
+            "named": true
+          },
+          {
+            "type": "array_lit",
+            "named": true
+          },
+          {
+            "type": "bot_const",
+            "named": true
+          },
+          {
+            "type": "brace_binder",
+            "named": true
+          },
+          {
+            "type": "cdot",
+            "named": true
+          },
+          {
+            "type": "ceil_lit",
+            "named": true
+          },
+          {
+            "type": "char_lit",
+            "named": true
+          },
+          {
+            "type": "dbl_angle_lit",
+            "named": true
+          },
+          {
+            "type": "dot_ident",
+            "named": true
+          },
+          {
+            "type": "empty_const",
+            "named": true
+          },
+          {
+            "type": "explicit_mode",
+            "named": true
+          },
+          {
+            "type": "false_const",
+            "named": true
+          },
+          {
+            "type": "floor_lit",
+            "named": true
+          },
+          {
+            "type": "goal_const",
+            "named": true
+          },
+          {
+            "type": "hole",
+            "named": true
+          },
+          {
             "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "interpolated_str",
+            "named": true
+          },
+          {
+            "type": "lie_lit",
+            "named": true
+          },
+          {
+            "type": "list_lit",
+            "named": true
+          },
+          {
+            "type": "name_lit",
+            "named": true
+          },
+          {
+            "type": "named_hole",
+            "named": true
+          },
+          {
+            "type": "norm_lit",
+            "named": true
+          },
+          {
+            "type": "num_lit",
+            "named": true
+          },
+          {
+            "type": "paren",
+            "named": true
+          },
+          {
+            "type": "pct_macro",
+            "named": true
+          },
+          {
+            "type": "prec_annotated",
+            "named": true
+          },
+          {
+            "type": "prop_const",
+            "named": true
+          },
+          {
+            "type": "quotation",
+            "named": true
+          },
+          {
+            "type": "quotient_lit",
+            "named": true
+          },
+          {
+            "type": "range_lit",
+            "named": true
+          },
+          {
+            "type": "raw_string",
+            "named": true
+          },
+          {
+            "type": "rest_pat",
+            "named": true
+          },
+          {
+            "type": "scientific_lit",
+            "named": true
+          },
+          {
+            "type": "set_builder",
+            "named": true
+          },
+          {
+            "type": "sorry",
+            "named": true
+          },
+          {
+            "type": "sort_const",
+            "named": true
+          },
+          {
+            "type": "str_lit",
+            "named": true
+          },
+          {
+            "type": "struct_lit",
+            "named": true
+          },
+          {
+            "type": "subtype_lit",
+            "named": true
+          },
+          {
+            "type": "synth_hole",
+            "named": true
+          },
+          {
+            "type": "top_const",
+            "named": true
+          },
+          {
+            "type": "true_const",
+            "named": true
+          },
+          {
+            "type": "type_const",
+            "named": true
+          },
+          {
+            "type": "unary_op",
             "named": true
           }
         ]
@@ -6841,7 +7021,7 @@
     "fields": {},
     "children": {
       "multiple": true,
-      "required": false,
+      "required": true,
       "types": [
         {
           "type": "anon_ctor_binder",
@@ -7782,7 +7962,7 @@
       },
       "value": {
         "multiple": true,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": ";",
@@ -8087,6 +8267,11 @@
         ]
       }
     }
+  },
+  {
+    "type": "bot_const",
+    "named": true,
+    "fields": {}
   },
   {
     "type": "brace_binder",
@@ -9871,7 +10056,7 @@
     "fields": {
       "stmt": {
         "multiple": true,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "anon_ctor",
@@ -11972,6 +12157,14 @@
           "named": true
         },
         {
+          "type": "hole",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
           "type": "match_alt",
           "named": true
         },
@@ -12632,7 +12825,187 @@
         "required": false,
         "types": [
           {
+            "type": "anon_ctor",
+            "named": true
+          },
+          {
+            "type": "anon_subterm",
+            "named": true
+          },
+          {
+            "type": "antiquot",
+            "named": true
+          },
+          {
+            "type": "array_lit",
+            "named": true
+          },
+          {
+            "type": "bot_const",
+            "named": true
+          },
+          {
+            "type": "brace_binder",
+            "named": true
+          },
+          {
+            "type": "cdot",
+            "named": true
+          },
+          {
+            "type": "ceil_lit",
+            "named": true
+          },
+          {
+            "type": "char_lit",
+            "named": true
+          },
+          {
+            "type": "dbl_angle_lit",
+            "named": true
+          },
+          {
+            "type": "dot_ident",
+            "named": true
+          },
+          {
+            "type": "empty_const",
+            "named": true
+          },
+          {
+            "type": "explicit_mode",
+            "named": true
+          },
+          {
+            "type": "false_const",
+            "named": true
+          },
+          {
+            "type": "floor_lit",
+            "named": true
+          },
+          {
+            "type": "goal_const",
+            "named": true
+          },
+          {
+            "type": "hole",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "interpolated_str",
+            "named": true
+          },
+          {
+            "type": "lie_lit",
+            "named": true
+          },
+          {
+            "type": "list_lit",
+            "named": true
+          },
+          {
+            "type": "name_lit",
+            "named": true
+          },
+          {
+            "type": "named_hole",
+            "named": true
+          },
+          {
+            "type": "norm_lit",
+            "named": true
+          },
+          {
+            "type": "num_lit",
+            "named": true
+          },
+          {
             "type": "paren",
+            "named": true
+          },
+          {
+            "type": "pct_macro",
+            "named": true
+          },
+          {
+            "type": "prec_annotated",
+            "named": true
+          },
+          {
+            "type": "prop_const",
+            "named": true
+          },
+          {
+            "type": "quotation",
+            "named": true
+          },
+          {
+            "type": "quotient_lit",
+            "named": true
+          },
+          {
+            "type": "range_lit",
+            "named": true
+          },
+          {
+            "type": "raw_string",
+            "named": true
+          },
+          {
+            "type": "rest_pat",
+            "named": true
+          },
+          {
+            "type": "scientific_lit",
+            "named": true
+          },
+          {
+            "type": "set_builder",
+            "named": true
+          },
+          {
+            "type": "sorry",
+            "named": true
+          },
+          {
+            "type": "sort_const",
+            "named": true
+          },
+          {
+            "type": "str_lit",
+            "named": true
+          },
+          {
+            "type": "struct_lit",
+            "named": true
+          },
+          {
+            "type": "subtype_lit",
+            "named": true
+          },
+          {
+            "type": "synth_hole",
+            "named": true
+          },
+          {
+            "type": "top_const",
+            "named": true
+          },
+          {
+            "type": "true_const",
+            "named": true
+          },
+          {
+            "type": "type_const",
+            "named": true
+          },
+          {
+            "type": "unary_op",
             "named": true
           }
         ]
@@ -12690,19 +13063,7 @@
             "named": true
           },
           {
-            "type": "app",
-            "named": true
-          },
-          {
             "type": "array_lit",
-            "named": true
-          },
-          {
-            "type": "big_op_binder",
-            "named": true
-          },
-          {
-            "type": "binary_op",
             "named": true
           },
           {
@@ -12711,14 +13072,6 @@
           },
           {
             "type": "brace_binder",
-            "named": true
-          },
-          {
-            "type": "by",
-            "named": true
-          },
-          {
-            "type": "calc",
             "named": true
           },
           {
@@ -12738,19 +13091,11 @@
             "named": true
           },
           {
-            "type": "do_block",
-            "named": true
-          },
-          {
             "type": "dot_ident",
             "named": true
           },
           {
             "type": "empty_const",
-            "named": true
-          },
-          {
-            "type": "exists",
             "named": true
           },
           {
@@ -12766,23 +13111,7 @@
             "named": true
           },
           {
-            "type": "for_in",
-            "named": true
-          },
-          {
-            "type": "forall",
-            "named": true
-          },
-          {
-            "type": "fun",
-            "named": true
-          },
-          {
             "type": "goal_const",
-            "named": true
-          },
-          {
-            "type": "have",
             "named": true
           },
           {
@@ -12794,15 +13123,7 @@
             "named": true
           },
           {
-            "type": "if_then_else",
-            "named": true
-          },
-          {
             "type": "interpolated_str",
-            "named": true
-          },
-          {
-            "type": "let",
             "named": true
           },
           {
@@ -12811,10 +13132,6 @@
           },
           {
             "type": "list_lit",
-            "named": true
-          },
-          {
-            "type": "match",
             "named": true
           },
           {
@@ -12842,15 +13159,7 @@
             "named": true
           },
           {
-            "type": "postfix_op",
-            "named": true
-          },
-          {
             "type": "prec_annotated",
-            "named": true
-          },
-          {
-            "type": "proj",
             "named": true
           },
           {
@@ -12878,23 +13187,11 @@
             "named": true
           },
           {
-            "type": "return",
-            "named": true
-          },
-          {
             "type": "scientific_lit",
             "named": true
           },
           {
             "type": "set_builder",
-            "named": true
-          },
-          {
-            "type": "show",
-            "named": true
-          },
-          {
-            "type": "sigma",
             "named": true
           },
           {
@@ -12914,15 +13211,7 @@
             "named": true
           },
           {
-            "type": "subscript",
-            "named": true
-          },
-          {
             "type": "subtype_lit",
-            "named": true
-          },
-          {
-            "type": "suffices",
             "named": true
           },
           {
@@ -12938,19 +13227,11 @@
             "named": true
           },
           {
-            "type": "try",
-            "named": true
-          },
-          {
             "type": "type_const",
             "named": true
           },
           {
             "type": "unary_op",
-            "named": true
-          },
-          {
-            "type": "universe_app",
             "named": true
           }
         ]
@@ -13104,7 +13385,7 @@
     "fields": {
       "stmt": {
         "multiple": true,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "anon_ctor",
@@ -14610,6 +14891,10 @@
           "named": true
         },
         {
+          "type": "hole",
+          "named": true
+        },
+        {
           "type": "identifier",
           "named": true
         },
@@ -15309,6 +15594,11 @@
     }
   },
   {
+    "type": "empty_const",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "end",
     "named": true,
     "fields": {
@@ -15632,7 +15922,7 @@
       },
       "term": {
         "multiple": true,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": ";",
@@ -16847,6 +17137,14 @@
         },
         {
           "type": "decreasing_by",
+          "named": true
+        },
+        {
+          "type": "hole",
+          "named": true
+        },
+        {
+          "type": "identifier",
           "named": true
         },
         {
@@ -22353,6 +22651,11 @@
     }
   },
   {
+    "type": "goal_const",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "grind_pattern_cmd",
     "named": true,
     "fields": {
@@ -23873,6 +24176,950 @@
     }
   },
   {
+    "type": "hole",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": ";",
+            "named": false
+          },
+          {
+            "type": "anon_ctor",
+            "named": true
+          },
+          {
+            "type": "anon_subterm",
+            "named": true
+          },
+          {
+            "type": "antiquot",
+            "named": true
+          },
+          {
+            "type": "app",
+            "named": true
+          },
+          {
+            "type": "array_lit",
+            "named": true
+          },
+          {
+            "type": "big_op_binder",
+            "named": true
+          },
+          {
+            "type": "binary_op",
+            "named": true
+          },
+          {
+            "type": "block_assign",
+            "named": true
+          },
+          {
+            "type": "bot_const",
+            "named": true
+          },
+          {
+            "type": "brace_binder",
+            "named": true
+          },
+          {
+            "type": "by",
+            "named": true
+          },
+          {
+            "type": "calc",
+            "named": true
+          },
+          {
+            "type": "catch",
+            "named": true
+          },
+          {
+            "type": "cdot",
+            "named": true
+          },
+          {
+            "type": "cdot_block",
+            "named": true
+          },
+          {
+            "type": "ceil_lit",
+            "named": true
+          },
+          {
+            "type": "char_lit",
+            "named": true
+          },
+          {
+            "type": "dbl_angle_lit",
+            "named": true
+          },
+          {
+            "type": "do_block",
+            "named": true
+          },
+          {
+            "type": "dot_ident",
+            "named": true
+          },
+          {
+            "type": "empty_const",
+            "named": true
+          },
+          {
+            "type": "exists",
+            "named": true
+          },
+          {
+            "type": "explicit_mode",
+            "named": true
+          },
+          {
+            "type": "false_const",
+            "named": true
+          },
+          {
+            "type": "finally",
+            "named": true
+          },
+          {
+            "type": "floor_lit",
+            "named": true
+          },
+          {
+            "type": "for_in",
+            "named": true
+          },
+          {
+            "type": "forall",
+            "named": true
+          },
+          {
+            "type": "fun",
+            "named": true
+          },
+          {
+            "type": "goal_const",
+            "named": true
+          },
+          {
+            "type": "have",
+            "named": true
+          },
+          {
+            "type": "hole",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "if_then_else",
+            "named": true
+          },
+          {
+            "type": "interpolated_str",
+            "named": true
+          },
+          {
+            "type": "let",
+            "named": true
+          },
+          {
+            "type": "lie_lit",
+            "named": true
+          },
+          {
+            "type": "list_lit",
+            "named": true
+          },
+          {
+            "type": "match",
+            "named": true
+          },
+          {
+            "type": "name_lit",
+            "named": true
+          },
+          {
+            "type": "named_hole",
+            "named": true
+          },
+          {
+            "type": "norm_lit",
+            "named": true
+          },
+          {
+            "type": "num_lit",
+            "named": true
+          },
+          {
+            "type": "paren",
+            "named": true
+          },
+          {
+            "type": "pct_macro",
+            "named": true
+          },
+          {
+            "type": "postfix_op",
+            "named": true
+          },
+          {
+            "type": "prec_annotated",
+            "named": true
+          },
+          {
+            "type": "proj",
+            "named": true
+          },
+          {
+            "type": "prop_const",
+            "named": true
+          },
+          {
+            "type": "quotation",
+            "named": true
+          },
+          {
+            "type": "quotient_lit",
+            "named": true
+          },
+          {
+            "type": "range_lit",
+            "named": true
+          },
+          {
+            "type": "raw_string",
+            "named": true
+          },
+          {
+            "type": "rest_pat",
+            "named": true
+          },
+          {
+            "type": "return",
+            "named": true
+          },
+          {
+            "type": "scientific_lit",
+            "named": true
+          },
+          {
+            "type": "set_builder",
+            "named": true
+          },
+          {
+            "type": "show",
+            "named": true
+          },
+          {
+            "type": "sigma",
+            "named": true
+          },
+          {
+            "type": "sorry",
+            "named": true
+          },
+          {
+            "type": "sort_const",
+            "named": true
+          },
+          {
+            "type": "str_lit",
+            "named": true
+          },
+          {
+            "type": "struct_lit",
+            "named": true
+          },
+          {
+            "type": "subscript",
+            "named": true
+          },
+          {
+            "type": "subtype_lit",
+            "named": true
+          },
+          {
+            "type": "suffices",
+            "named": true
+          },
+          {
+            "type": "synth_hole",
+            "named": true
+          },
+          {
+            "type": "tactic",
+            "named": true
+          },
+          {
+            "type": "top_const",
+            "named": true
+          },
+          {
+            "type": "true_const",
+            "named": true
+          },
+          {
+            "type": "try",
+            "named": true
+          },
+          {
+            "type": "type_const",
+            "named": true
+          },
+          {
+            "type": "unary_op",
+            "named": true
+          },
+          {
+            "type": "universe_app",
+            "named": true
+          }
+        ]
+      },
+      "stmt": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "anon_ctor",
+            "named": true
+          },
+          {
+            "type": "anon_subterm",
+            "named": true
+          },
+          {
+            "type": "antiquot",
+            "named": true
+          },
+          {
+            "type": "app",
+            "named": true
+          },
+          {
+            "type": "array_lit",
+            "named": true
+          },
+          {
+            "type": "big_op_binder",
+            "named": true
+          },
+          {
+            "type": "binary_op",
+            "named": true
+          },
+          {
+            "type": "block_assign",
+            "named": true
+          },
+          {
+            "type": "bot_const",
+            "named": true
+          },
+          {
+            "type": "brace_binder",
+            "named": true
+          },
+          {
+            "type": "by",
+            "named": true
+          },
+          {
+            "type": "calc",
+            "named": true
+          },
+          {
+            "type": "catch",
+            "named": true
+          },
+          {
+            "type": "cdot",
+            "named": true
+          },
+          {
+            "type": "cdot_block",
+            "named": true
+          },
+          {
+            "type": "ceil_lit",
+            "named": true
+          },
+          {
+            "type": "char_lit",
+            "named": true
+          },
+          {
+            "type": "dbl_angle_lit",
+            "named": true
+          },
+          {
+            "type": "do_block",
+            "named": true
+          },
+          {
+            "type": "dot_ident",
+            "named": true
+          },
+          {
+            "type": "empty_const",
+            "named": true
+          },
+          {
+            "type": "exists",
+            "named": true
+          },
+          {
+            "type": "explicit_mode",
+            "named": true
+          },
+          {
+            "type": "false_const",
+            "named": true
+          },
+          {
+            "type": "finally",
+            "named": true
+          },
+          {
+            "type": "floor_lit",
+            "named": true
+          },
+          {
+            "type": "for_in",
+            "named": true
+          },
+          {
+            "type": "forall",
+            "named": true
+          },
+          {
+            "type": "fun",
+            "named": true
+          },
+          {
+            "type": "goal_const",
+            "named": true
+          },
+          {
+            "type": "have",
+            "named": true
+          },
+          {
+            "type": "hole",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "if_then_else",
+            "named": true
+          },
+          {
+            "type": "interpolated_str",
+            "named": true
+          },
+          {
+            "type": "let",
+            "named": true
+          },
+          {
+            "type": "lie_lit",
+            "named": true
+          },
+          {
+            "type": "list_lit",
+            "named": true
+          },
+          {
+            "type": "match",
+            "named": true
+          },
+          {
+            "type": "name_lit",
+            "named": true
+          },
+          {
+            "type": "named_hole",
+            "named": true
+          },
+          {
+            "type": "norm_lit",
+            "named": true
+          },
+          {
+            "type": "num_lit",
+            "named": true
+          },
+          {
+            "type": "paren",
+            "named": true
+          },
+          {
+            "type": "pct_macro",
+            "named": true
+          },
+          {
+            "type": "postfix_op",
+            "named": true
+          },
+          {
+            "type": "prec_annotated",
+            "named": true
+          },
+          {
+            "type": "proj",
+            "named": true
+          },
+          {
+            "type": "prop_const",
+            "named": true
+          },
+          {
+            "type": "quotation",
+            "named": true
+          },
+          {
+            "type": "quotient_lit",
+            "named": true
+          },
+          {
+            "type": "range_lit",
+            "named": true
+          },
+          {
+            "type": "raw_string",
+            "named": true
+          },
+          {
+            "type": "rest_pat",
+            "named": true
+          },
+          {
+            "type": "return",
+            "named": true
+          },
+          {
+            "type": "scientific_lit",
+            "named": true
+          },
+          {
+            "type": "set_builder",
+            "named": true
+          },
+          {
+            "type": "show",
+            "named": true
+          },
+          {
+            "type": "sigma",
+            "named": true
+          },
+          {
+            "type": "sorry",
+            "named": true
+          },
+          {
+            "type": "sort_const",
+            "named": true
+          },
+          {
+            "type": "str_lit",
+            "named": true
+          },
+          {
+            "type": "struct_lit",
+            "named": true
+          },
+          {
+            "type": "subscript",
+            "named": true
+          },
+          {
+            "type": "subtype_lit",
+            "named": true
+          },
+          {
+            "type": "suffices",
+            "named": true
+          },
+          {
+            "type": "synth_hole",
+            "named": true
+          },
+          {
+            "type": "tactic",
+            "named": true
+          },
+          {
+            "type": "top_const",
+            "named": true
+          },
+          {
+            "type": "true_const",
+            "named": true
+          },
+          {
+            "type": "try",
+            "named": true
+          },
+          {
+            "type": "type_const",
+            "named": true
+          },
+          {
+            "type": "unary_op",
+            "named": true
+          },
+          {
+            "type": "universe_app",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "anon_ctor",
+          "named": true
+        },
+        {
+          "type": "anon_ctor_binder",
+          "named": true
+        },
+        {
+          "type": "anon_subterm",
+          "named": true
+        },
+        {
+          "type": "antiquot",
+          "named": true
+        },
+        {
+          "type": "app",
+          "named": true
+        },
+        {
+          "type": "array_lit",
+          "named": true
+        },
+        {
+          "type": "big_op_binder",
+          "named": true
+        },
+        {
+          "type": "binary_op",
+          "named": true
+        },
+        {
+          "type": "bot_const",
+          "named": true
+        },
+        {
+          "type": "brace_binder",
+          "named": true
+        },
+        {
+          "type": "by",
+          "named": true
+        },
+        {
+          "type": "calc",
+          "named": true
+        },
+        {
+          "type": "cdot",
+          "named": true
+        },
+        {
+          "type": "ceil_lit",
+          "named": true
+        },
+        {
+          "type": "char_lit",
+          "named": true
+        },
+        {
+          "type": "dbl_angle_lit",
+          "named": true
+        },
+        {
+          "type": "decreasing_by",
+          "named": true
+        },
+        {
+          "type": "do_block",
+          "named": true
+        },
+        {
+          "type": "dot_ident",
+          "named": true
+        },
+        {
+          "type": "empty_const",
+          "named": true
+        },
+        {
+          "type": "exists",
+          "named": true
+        },
+        {
+          "type": "explicit_binder",
+          "named": true
+        },
+        {
+          "type": "explicit_mode",
+          "named": true
+        },
+        {
+          "type": "false_const",
+          "named": true
+        },
+        {
+          "type": "floor_lit",
+          "named": true
+        },
+        {
+          "type": "for_in",
+          "named": true
+        },
+        {
+          "type": "forall",
+          "named": true
+        },
+        {
+          "type": "fun",
+          "named": true
+        },
+        {
+          "type": "goal_const",
+          "named": true
+        },
+        {
+          "type": "have",
+          "named": true
+        },
+        {
+          "type": "hole",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "if_then_else",
+          "named": true
+        },
+        {
+          "type": "implicit_binder",
+          "named": true
+        },
+        {
+          "type": "instance_binder",
+          "named": true
+        },
+        {
+          "type": "interpolated_str",
+          "named": true
+        },
+        {
+          "type": "let",
+          "named": true
+        },
+        {
+          "type": "lie_lit",
+          "named": true
+        },
+        {
+          "type": "list_lit",
+          "named": true
+        },
+        {
+          "type": "match",
+          "named": true
+        },
+        {
+          "type": "match_alt",
+          "named": true
+        },
+        {
+          "type": "name_lit",
+          "named": true
+        },
+        {
+          "type": "named_hole",
+          "named": true
+        },
+        {
+          "type": "norm_lit",
+          "named": true
+        },
+        {
+          "type": "num_lit",
+          "named": true
+        },
+        {
+          "type": "operator",
+          "named": true
+        },
+        {
+          "type": "paren",
+          "named": true
+        },
+        {
+          "type": "pct_macro",
+          "named": true
+        },
+        {
+          "type": "postfix_op",
+          "named": true
+        },
+        {
+          "type": "prec_annotated",
+          "named": true
+        },
+        {
+          "type": "proj",
+          "named": true
+        },
+        {
+          "type": "prop_const",
+          "named": true
+        },
+        {
+          "type": "quotation",
+          "named": true
+        },
+        {
+          "type": "quotient_lit",
+          "named": true
+        },
+        {
+          "type": "range_lit",
+          "named": true
+        },
+        {
+          "type": "raw_string",
+          "named": true
+        },
+        {
+          "type": "rest_pat",
+          "named": true
+        },
+        {
+          "type": "return",
+          "named": true
+        },
+        {
+          "type": "scientific_lit",
+          "named": true
+        },
+        {
+          "type": "set_builder",
+          "named": true
+        },
+        {
+          "type": "show",
+          "named": true
+        },
+        {
+          "type": "sigma",
+          "named": true
+        },
+        {
+          "type": "sorry",
+          "named": true
+        },
+        {
+          "type": "sort_const",
+          "named": true
+        },
+        {
+          "type": "str_lit",
+          "named": true
+        },
+        {
+          "type": "strict_implicit_binder",
+          "named": true
+        },
+        {
+          "type": "struct_lit",
+          "named": true
+        },
+        {
+          "type": "subscript",
+          "named": true
+        },
+        {
+          "type": "subtype_lit",
+          "named": true
+        },
+        {
+          "type": "suffices",
+          "named": true
+        },
+        {
+          "type": "synth_hole",
+          "named": true
+        },
+        {
+          "type": "termination_by",
+          "named": true
+        },
+        {
+          "type": "top_const",
+          "named": true
+        },
+        {
+          "type": "true_const",
+          "named": true
+        },
+        {
+          "type": "try",
+          "named": true
+        },
+        {
+          "type": "tuple_binder",
+          "named": true
+        },
+        {
+          "type": "type_const",
+          "named": true
+        },
+        {
+          "type": "unary_op",
+          "named": true
+        },
+        {
+          "type": "universe_app",
+          "named": true
+        },
+        {
+          "type": "where_decls",
+          "named": true
+        },
+        {
+          "type": "where_struct",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "identifier",
     "named": true,
     "fields": {}
@@ -25069,7 +26316,7 @@
       },
       "then": {
         "multiple": true,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": ";",
@@ -27735,6 +28982,10 @@
           "named": true
         },
         {
+          "type": "tactic",
+          "named": true
+        },
+        {
           "type": "top_const",
           "named": true
         },
@@ -29266,6 +30517,14 @@
         },
         {
           "type": "explicit_binder",
+          "named": true
+        },
+        {
+          "type": "hole",
+          "named": true
+        },
+        {
+          "type": "identifier",
           "named": true
         },
         {
@@ -32249,7 +33508,7 @@
       },
       "body": {
         "multiple": true,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": ";",
@@ -34121,7 +35380,7 @@
     "fields": {
       "body": {
         "multiple": true,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": ";",
@@ -37355,6 +38614,14 @@
           "named": true
         },
         {
+          "type": "hole",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
           "type": "match_alt",
           "named": true
         },
@@ -39546,6 +40813,11 @@
     }
   },
   {
+    "type": "prop_const",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "public_section",
     "named": true,
     "fields": {
@@ -39852,6 +41124,10 @@
         },
         {
           "type": "synth_hole",
+          "named": true
+        },
+        {
+          "type": "tactic",
           "named": true
         },
         {
@@ -41901,6 +43177,11 @@
         }
       ]
     }
+  },
+  {
+    "type": "rest_pat",
+    "named": true,
+    "fields": {}
   },
   {
     "type": "return",
@@ -51104,6 +52385,11 @@
     }
   },
   {
+    "type": "synth_hole",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "tactic",
     "named": true,
     "fields": {
@@ -52398,6 +53684,10 @@
         },
         {
           "type": "false_const",
+          "named": true
+        },
+        {
+          "type": "finally",
           "named": true
         },
         {
@@ -54094,6 +55384,14 @@
           "named": true
         },
         {
+          "type": "hole",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
           "type": "match_alt",
           "named": true
         },
@@ -54111,6 +55409,11 @@
         }
       ]
     }
+  },
+  {
+    "type": "top_const",
+    "named": true,
+    "fields": {}
   },
   {
     "type": "true_const",
@@ -55822,10 +57125,22 @@
     },
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
+          "type": "anon_ctor_binder",
+          "named": true
+        },
+        {
+          "type": "dot_ident",
+          "named": true
+        },
+        {
           "type": "explicit_binder",
+          "named": true
+        },
+        {
+          "type": "hole",
           "named": true
         },
         {
@@ -55842,6 +57157,10 @@
         },
         {
           "type": "strict_implicit_binder",
+          "named": true
+        },
+        {
+          "type": "tuple_binder",
           "named": true
         }
       ]
@@ -57059,11 +58378,27 @@
           "named": true
         },
         {
+          "type": "hole",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
           "type": "match_alt",
           "named": true
         },
         {
           "type": "termination_by",
+          "named": true
+        },
+        {
+          "type": "where_decls",
+          "named": true
+        },
+        {
+          "type": "where_struct",
           "named": true
         }
       ]
@@ -57075,7 +58410,7 @@
     "fields": {},
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "where_aux_def",
@@ -57098,11 +58433,6 @@
         }
       ]
     }
-  },
-  {
-    "type": "}}",
-    "named": false,
-    "fields": {}
   },
   {
     "type": "!",
@@ -57237,6 +58567,10 @@
     "named": false
   },
   {
+    "type": "..",
+    "named": false
+  },
+  {
     "type": "...",
     "named": false
   },
@@ -57301,6 +58635,10 @@
     "named": false
   },
   {
+    "type": "?_",
+    "named": false
+  },
+  {
     "type": "@",
     "named": false
   },
@@ -57314,6 +58652,10 @@
   },
   {
     "type": "False",
+    "named": false
+  },
+  {
+    "type": "Prop",
     "named": false
   },
   {
@@ -57334,6 +58676,10 @@
   },
   {
     "type": "]",
+    "named": false
+  },
+  {
+    "type": "_",
     "named": false
   },
   {
@@ -57400,10 +58746,6 @@
     "type": "block_comment",
     "named": true,
     "extra": true
-  },
-  {
-    "type": "bot_const",
-    "named": true
   },
   {
     "type": "builtin_initialize",
@@ -57475,10 +58817,6 @@
     "named": false
   },
   {
-    "type": "empty_const",
-    "named": true
-  },
-  {
     "type": "end",
     "named": false
   },
@@ -57531,10 +58869,6 @@
     "named": false
   },
   {
-    "type": "goal_const",
-    "named": true
-  },
-  {
     "type": "grind_pattern",
     "named": false
   },
@@ -57553,10 +58887,6 @@
   {
     "type": "hiding",
     "named": false
-  },
-  {
-    "type": "hole",
-    "named": true
   },
   {
     "type": "if",
@@ -57741,10 +59071,6 @@
     "named": false
   },
   {
-    "type": "prop_const",
-    "named": true
-  },
-  {
     "type": "protected",
     "named": false
   },
@@ -57779,10 +59105,6 @@
   {
     "type": "renaming",
     "named": false
-  },
-  {
-    "type": "rest_pat",
-    "named": true
   },
   {
     "type": "return",
@@ -57833,10 +59155,6 @@
     "named": false
   },
   {
-    "type": "synth_hole",
-    "named": true
-  },
-  {
     "type": "termination_by",
     "named": false
   },
@@ -57859,10 +59177,6 @@
   {
     "type": "to_dual_insert_cast_fun",
     "named": false
-  },
-  {
-    "type": "top_const",
-    "named": true
   },
   {
     "type": "true",
@@ -57933,6 +59247,10 @@
     "named": false
   },
   {
+    "type": "}}",
+    "named": false
+  },
+  {
     "type": "~~~",
     "named": false
   },
@@ -57961,15 +59279,11 @@
     "named": false
   },
   {
+    "type": "λ_",
+    "named": false
+  },
+  {
     "type": "‖",
-    "named": false
-  },
-  {
-    "type": "‖₊",
-    "named": false
-  },
-  {
-    "type": "‖ₑ",
     "named": false
   },
   {
@@ -58049,7 +59363,15 @@
     "named": false
   },
   {
+    "type": "∅",
+    "named": false
+  },
+  {
     "type": "√",
+    "named": false
+  },
+  {
+    "type": "∞",
     "named": false
   },
   {
@@ -58058,6 +59380,18 @@
   },
   {
     "type": "⊔",
+    "named": false
+  },
+  {
+    "type": "⊢",
+    "named": false
+  },
+  {
+    "type": "⊤",
+    "named": false
+  },
+  {
+    "type": "⊥",
     "named": false
   },
   {
@@ -58077,19 +59411,11 @@
     "named": false
   },
   {
-    "type": "⌉₊",
-    "named": false
-  },
-  {
     "type": "⌊",
     "named": false
   },
   {
     "type": "⌋",
-    "named": false
-  },
-  {
-    "type": "⌋₊",
     "named": false
   },
   {

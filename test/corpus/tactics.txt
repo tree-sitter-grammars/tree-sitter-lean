@@ -154,3 +154,62 @@ example : True := by simp [*, foo]
           arg: (list_lit
             (star)
             (identifier)))))))
+
+====================
+Clauses of a tactic in an alternative
+====================
+
+theorem a : p := by
+  cases x with
+  | inl h => simpa [a] using h
+  | inr h => simp at h
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        stmt: (tactic
+          tactic: (app
+            fn: (identifier)
+            arg: (identifier))
+          (match_alt
+            pattern: (app
+              fn: (identifier)
+              arg: (identifier))
+            body: (tactic
+              tactic: (app
+                fn: (identifier)
+                arg: (list_lit
+                  (identifier)))
+              (identifier)))
+          (match_alt
+            pattern: (app
+              fn: (identifier)
+              arg: (identifier))
+            body: (tactic
+              tactic: (identifier)
+              (identifier))))))))
+
+====================
+Finally on the same line
+====================
+
+def a := do
+  try b finally c
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do_block
+        stmt: (try
+          stmt: (tactic
+            tactic: (identifier)
+            (finally
+              stmt: (identifier))))))))

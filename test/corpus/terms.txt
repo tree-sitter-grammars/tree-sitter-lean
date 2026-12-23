@@ -695,3 +695,26 @@ Symmetric difference operator
       lhs: (identifier)
       op: (operator)
       rhs: (identifier))))
+
+====================
+Quantifier with a bound after a type
+====================
+
+theorem a : ∀ᶠ x : ℝ in f, p x := h
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (big_op_binder
+        (operator)
+        (binders
+          (identifier))
+        type: (identifier)
+        bound: (identifier)
+        body: (app
+          fn: (identifier)
+          arg: (identifier)))
+      body: (identifier))))

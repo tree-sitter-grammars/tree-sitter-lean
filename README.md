@@ -50,7 +50,7 @@ better.
 
 ## Coverage
 
-About 65% of the files in Mathlib and 63% of those in Lean's own `src`
+About 65% of the files in Mathlib and 64% of those in Lean's own `src`
 directory parse without any error (December 2026). In the others, the
 errors are usually confined to one declaration. What is still missing is
 mostly notation that Mathlib defines, for example `K⟮X⟯`, `𝓝[≠] x` or
@@ -63,35 +63,39 @@ call with further clauses (`using h`, `with x y`, `at h`, `| a | b`) is a
 ## Layout
 
 Lean's blocks depend on the column of their first token. The external
-scanner keeps a stack of these columns, and emits a token where a block
-starts, between its items, and where it ends. A closing bracket and the
-end of the file also end a block.
+scanner keeps a stack of these columns and of the open brackets, and emits
+a token where a block starts, between its items, and where it ends. A
+closing bracket and the end of the file also end a block.
 
 A command keyword in column 0 ends everything that is still open, even
-brackets, so that an unfinished declaration doesn't affect the next one.
+brackets, so that an unfinished declaration rarely affects the next one.
 The keywords are listed in `is_command_word` in the scanner: add new
 commands there, too.
 
 ## State-count budget
 
-The generated `parser.c` is currently about 22 MB, with 5,400 states,
-and compiles to a library of 4.2 MB. The grammar intentionally keeps
-tactic and do-element vocabularies generic to avoid LR state
-explosion. Two things are expensive, so double-check the budget after
-changing them:
+The generated `parser.c` is currently about 8 MB, with 2,600 states, and
+compiles to a library of 1.6 MB. Every context of a term (in parentheses,
+before `then`, in a block, …) would need its own copy of all term states,
+which more than doubled the size, and made it take 50 times as long to
+generate.
 
-- Choices and optional parts in the middle of a rule, especially before
-  a `_term`. Move them into a hidden rule.
-- A `_term` followed by something no other `_term` is followed by, if it
-  is an external token or overlaps with another token. Each such place
-  needs its own copy of all term states.
+Therefore, the grammar accepts the same tokens after every term, and the
+scanner makes sure that only the layout tokens and brackets that fit are
+used. This is explained in `grammar.js` under "Follow sets". If the number
+of states goes up a lot after a change, there is probably a term, an
+argument, or a list of binders in a new context where fewer tokens are
+valid. CI fails if there are more than 3,000 states.
+
+The grammar also keeps the tactic and do-element vocabularies generic to
+avoid more states.
 
 ## Layout
 
 ```
 grammar.js               — grammar definition
 src/scanner.c            — external scanner (identifiers, comments,
-                           raw strings, indent tracking)
+                           raw strings, brackets, indent tracking)
 queries/
   highlights.scm         — syntax highlighting
   injections.scm         — markdown injection in doc-comments

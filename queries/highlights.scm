@@ -524,13 +524,9 @@
   "⁆"
   "⌊"
   "⌋"
-  "⌋₊"
   "⌈"
   "⌉"
-  "⌉₊"
   "‖"
-  "‖₊"
-  "‖ₑ"
 ] @punctuation.bracket
 
 (cdot_block

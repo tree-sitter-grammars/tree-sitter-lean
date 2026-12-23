@@ -16,11 +16,9 @@ theorem b : q := by
       name: (identifier)
       type: (identifier)
       body: (by
-        stmt: (app
-          fn: (identifier)
-          arg: (list_lit
-            (identifier)
-            (MISSING "]"))))))
+        stmt: (identifier)
+        (ERROR
+          (identifier)))))
   (declaration
     (theorem
       name: (identifier)
@@ -140,10 +138,8 @@ def b := 1
     (def
       name: (identifier)
       body: (do_block
-        stmt: (let
-          name: (identifier)
-          value: (identifier
-            (MISSING _plain_ident))))))
+        (ERROR
+          name: (identifier)))))
   (declaration
     (def
       name: (identifier)
@@ -180,11 +176,9 @@ theorem b : q := rfl
               fn: (identifier)
               arg: (identifier))
             stmt: (cdot_block
-              stmt: (app
-                fn: (identifier)
-                arg: (list_lit
-                  (identifier)
-                  (MISSING "]")))))))))
+              stmt: (identifier)
+              (ERROR
+                (identifier))))))))
   (declaration
     (attributes
       name: (identifier))
@@ -206,7 +200,7 @@ theorem b : q := rfl
 
 (module
   (ERROR
-    (identifier))
+    name: (identifier))
   (declaration
     (theorem
       name: (identifier)
@@ -311,3 +305,98 @@ theorem a : p := by
               arg: (list_lit
                 (identifier)
                 (MISSING "]")))))))))
+
+====================
+Unclosed list with several entries
+====================
+
+theorem a : p := by
+  simp [foo, bar x, baz
+
+theorem b : q := rfl
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        stmt: (app
+          fn: (identifier)
+          arg: (list_lit
+            (identifier)
+            (app
+              fn: (identifier)
+              arg: (identifier))
+            (identifier)
+            (MISSING "]"))))))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
+
+====================
+Unclosed brackets before a doc comment
+====================
+
+theorem a : p := foo (a b
+
+/-- doc -/
+theorem b : q := rfl
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (app
+        fn: (identifier)
+        arg: (paren
+          (app
+            fn: (identifier)
+            arg: (identifier))
+          (MISSING ")")))))
+  (doc_comment)
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
+
+====================
+Wrong closing bracket
+====================
+
+theorem a : p := by
+  exact foo (a [b)
+
+theorem b : q := rfl
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        stmt: (app
+          fn: (app
+            fn: (identifier)
+            arg: (identifier))
+          arg: (paren
+            (app
+              fn: (identifier)
+              arg: (list_lit
+                (identifier)
+                (MISSING "]"))))))))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
