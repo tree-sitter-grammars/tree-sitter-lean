@@ -1266,6 +1266,7 @@ Coercion prefix up arrow
   (hash_command
     name: (identifier)
     argument: (unary_operation
+      operator: (operator)
       operand: (identifier))))
 
 ==============
@@ -1828,6 +1829,7 @@ Heyting negation
   (hash_command
     name: (identifier)
     argument: (unary_operation
+      operator: (operator)
       operand: (identifier))))
 
 ==============
@@ -2236,6 +2238,7 @@ Borrow ref prefix
     argument: (binary_operation
       left: (parenthesized
         (unary_operation
+          operator: (operator)
           operand: (identifier)))
       right: (identifier))))
 
@@ -2434,6 +2437,7 @@ Down-coercion prefix
   (hash_command
     name: (identifier)
     argument: (unary_operation
+      operator: (operator)
       operand: (identifier))))
 
 ==============
