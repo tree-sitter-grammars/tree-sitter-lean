@@ -447,6 +447,10 @@
     name: (identifier) @keyword)
   (keyword_application
     name: (identifier) @keyword)
+  (specification
+    name: (identifier) @keyword)
+  (simproc
+    phase: (identifier) @keyword.modifier)
 ]
 
 ((keyword_application

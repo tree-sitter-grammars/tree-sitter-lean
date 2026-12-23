@@ -705,3 +705,187 @@ run_cmd
       body: (application
         function: (identifier)
         argument: (identifier)))))
+
+================================================================================
+Contract of a definition
+================================================================================
+
+def f (n : Nat) : Id Nat
+    given (k : Nat)
+    requires n > k
+    ensures r => r = n := do
+  return n
+
+def g (n : Nat) : StateM Nat Unit requires s : Nat => s = n
+  := pure x
+where finally
+  | spec => simp
+
+--------------------------------------------------------------------------------
+
+(module
+  (declaration
+    (def
+      (identifier)
+      (binders
+        (explicit_binder
+          (identifier)
+          (identifier)))
+      (application
+        (identifier)
+        (identifier))
+      (specification
+        (identifier)
+        (binders
+          (explicit_binder
+            (identifier)
+            (identifier))))
+      (specification
+        (identifier)
+        (binary_operation
+          (identifier)
+          (operator)
+          (identifier)))
+      (specification
+        (identifier)
+        (identifier)
+        (binary_operation
+          (identifier)
+          (identifier)))
+      (do
+        (return
+          (identifier)))))
+  (declaration
+    (def
+      (identifier)
+      (binders
+        (explicit_binder
+          (identifier)
+          (identifier)))
+      (application
+        (identifier)
+        (identifier)
+        (identifier))
+      (specification
+        (identifier)
+        (identifier)
+        (identifier)
+        (binary_operation
+          (identifier)
+          (identifier)))
+      (application
+        (identifier)
+        (identifier))
+      (where_declarations
+        (alternative
+          (identifier)
+          (tactic
+            (identifier)))))))
+
+================================================================================
+Loops with an invariant
+================================================================================
+
+def f := do
+  while i > 0
+      invariant exit => i ≥ 0
+      decreasing i
+    do
+    i := i - 1
+  for x in xs invariant a b => a = b do
+    g x
+  repeat
+      decreasing i
+    do
+    h
+
+--------------------------------------------------------------------------------
+
+(module
+  (declaration
+    (def
+      (identifier)
+      (do
+        (while
+          (binary_operation
+            (identifier)
+            (operator)
+            (number))
+          (specification
+            (identifier)
+            (identifier)
+            (binary_operation
+              (identifier)
+              (operator)
+              (number)))
+          (specification
+            (identifier)
+            (identifier))
+          (assignment
+            (identifier)
+            (binary_operation
+              (identifier)
+              (number))))
+        (for
+          (for_range
+            (identifier)
+            (identifier))
+          (specification
+            (identifier)
+            (application
+              (identifier)
+              (identifier))
+            (binary_operation
+              (identifier)
+              (identifier)))
+          (application
+            (identifier)
+            (identifier)))
+        (repeat
+          (specification
+            (identifier)
+            (identifier))
+          (identifier))))))
+
+================================================================================
+Let with a number as the pattern
+================================================================================
+
+def f := do
+  let 0 ← x | y
+  let mut +nondep z := 1
+
+--------------------------------------------------------------------------------
+
+(module
+  (declaration
+    (def
+      (identifier)
+      (do
+        (let
+          (number)
+          (identifier)
+          (else_alternative
+            (identifier)))
+        (let
+          (flag)
+          (identifier)
+          (number))))))
+
+================================================================================
+Phase of a simproc
+================================================================================
+
+cbv_simproc cbv_eval foo (f _) := g
+
+--------------------------------------------------------------------------------
+
+(module
+  (declaration
+    (simproc
+      (identifier)
+      (identifier)
+      (application
+        (identifier)
+        (hole))
+      (identifier))))

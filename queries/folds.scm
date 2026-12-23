@@ -32,6 +32,7 @@
   (finally)
   (structure_instance)
   (list)
+  (tactic_list)
   (array)
   (block_comment)
   (doc_comment)
