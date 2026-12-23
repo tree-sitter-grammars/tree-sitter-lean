@@ -1,5 +1,3 @@
-; Fold definitions for tree-sitter-lean.
-
 [
   (def)
   (theorem)
@@ -11,15 +9,31 @@
   (constant)
   (structure)
   (inductive)
-  (by)
-  (cdot_block)
-  (calc)
   (where_struct)
   (where_decls)
-  (struct_lit)
+  (where_aux_def)
+  (macro_rules_cmd)
+  (elab_rules_cmd)
+  (macro_cmd)
+  (by)
   (do_block)
+  (cdot_block)
+  (calc)
   (match)
+  (match_alt)
+  (if_then_else)
+  (for_in)
+  (try)
+  (catch)
+  (finally)
+  (struct_lit)
+  (list_lit)
+  (array_lit)
   (block_comment)
   (doc_comment)
   (module_doc_comment)
 ] @fold
+
+(import)+ @fold
+
+(line_comment)+ @fold

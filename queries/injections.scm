@@ -1,10 +1,13 @@
-; Language injections for tree-sitter-lean.
+([
+  (line_comment)
+  (block_comment)
+] @injection.content
+  (#set! injection.language "comment"))
 
-; Doc comments are Markdown / Verso content.
-((doc_comment) @injection.content
+; `/-- … -/` and `/-! … -/`
+([
+  (doc_comment)
+  (module_doc_comment)
+] @injection.content
+  (#offset! @injection.content 0 3 0 -2)
   (#set! injection.language "markdown"))
-
-((module_doc_comment) @injection.content
-  (#set! injection.language "markdown"))
-
-; Raw string contents stay plain; no injection beyond default text.

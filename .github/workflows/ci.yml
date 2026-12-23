@@ -46,3 +46,25 @@ jobs:
           test-rust: true
           test-node: true
           test-python: true
+
+  query:
+    name: Validate the queries
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read  # Check out the repository.
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up tree-sitter
+        uses: tree-sitter/setup-action/cli@faab9a23fa6195da0f1cf868219cc1e89f238d3d # v2
+        with:
+          tree-sitter-ref: nightly
+      - name: Build the parser
+        run: tree-sitter build
+      - name: Set up ts_query_ls
+        run: curl -fL https://github.com/ribru17/ts_query_ls/releases/latest/download/ts_query_ls-x86_64-unknown-linux-gnu.tar.gz | tar -xz
+      - name: Check the queries
+        run: ./ts_query_ls check -f queries/
