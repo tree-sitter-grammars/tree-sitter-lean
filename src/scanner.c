@@ -537,6 +537,8 @@ static bool is_header_word(const char *w) {
  * common case.
  */
 #define MAX_LOOKAHEAD 2000
+/* The scanner looks at the line after a run of comments before each of them, so this would be quadratic without a limit. */
+#define MAX_COMMENTS 100
 
 /*
  * Consume an identifier, string, comment, or any other character. Returns the
@@ -874,6 +876,7 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
 
   uint32_t indent = 0;
   bool newline = false, comment = false, minus = false, space = false;
+  unsigned comments = 0;
   for (;;) {
     int32_t c = lexer->lookahead;
     if (lexer->eof(lexer)) { newline = true; indent = 0; break; }
@@ -885,7 +888,7 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
       advance(lexer);
       if (lexer->lookahead != '-') { minus = true; indent = column; break; }
       /* Line comments don't take part in layout; look at the next line. */
-      if (!newline) return LAYOUT_STOP;
+      if (!newline || ++comments > MAX_COMMENTS) return LAYOUT_STOP;
       comment = true;
       while (lexer->lookahead != '\n' && !lexer->eof(lexer)) advance(lexer);
       continue;
