@@ -1,0 +1,267 @@
+====================
+Calc steps
+====================
+
+theorem a : x = z := calc
+  x = y := foo
+  _ = z := by simp
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (binary_op
+        lhs: (identifier)
+        rhs: (identifier))
+      body: (calc
+        stmt: (block_assign
+          name: (binary_op
+            lhs: (identifier)
+            rhs: (identifier))
+          value: (identifier))
+        stmt: (block_assign
+          name: (binary_op
+            lhs: (hole)
+            rhs: (identifier))
+          value: (by
+            stmt: (identifier)))))))
+
+====================
+Anonymous have
+====================
+
+example : p := by
+  have : q := foo
+  exact this
+
+---
+
+(module
+  (declaration
+    (example
+      type: (identifier)
+      body: (by
+        stmt: (have
+          type: (identifier)
+          value: (identifier))
+        stmt: (app
+          fn: (identifier)
+          arg: (identifier))))))
+
+====================
+Let with an alternative
+====================
+
+def a := do
+  let some x := y | return
+  f x
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do_block
+        stmt: (let
+          name: (identifier)
+          (binders
+            (identifier))
+          value: (identifier)
+          else: (return))
+        stmt: (app
+          fn: (identifier)
+          arg: (identifier))))))
+
+====================
+If without else
+====================
+
+def a := do
+  if c then
+    f
+  g
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do_block
+        stmt: (if_then_else
+          cond: (identifier)
+          stmt: (identifier))
+        stmt: (identifier)))))
+
+====================
+Rcases patterns
+====================
+
+example : p := by
+  rcases h with ⟨x, rfl | y⟩ | z
+  simp
+
+---
+
+(module
+  (declaration
+    (example
+      type: (identifier)
+      body: (by
+        stmt: (tactic
+          tactic: (app
+            fn: (identifier)
+            arg: (identifier))
+          (anon_ctor
+            (identifier)
+            (or_pat
+              (identifier)
+              (identifier)))
+          (identifier))
+        stmt: (identifier)))))
+
+====================
+Focused blocks
+====================
+
+example : p := by
+  constructor
+  · simp
+    rfl
+  · exact h
+
+---
+
+(module
+  (declaration
+    (example
+      type: (identifier)
+      body: (by
+        stmt: (identifier)
+        stmt: (cdot_block
+          stmt: (identifier)
+          stmt: (identifier))
+        stmt: (cdot_block
+          stmt: (app
+            fn: (identifier)
+            arg: (identifier)))))))
+
+====================
+Try, catch and finally
+====================
+
+def a := do
+  try
+    f
+  catch e =>
+    g e
+  finally
+    h
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do_block
+        stmt: (try
+          stmt: (identifier))
+        stmt: (catch
+          name: (identifier)
+          stmt: (app
+            fn: (identifier)
+            arg: (identifier)))
+        stmt: (finally
+          stmt: (identifier))))))
+
+====================
+Termination hint
+====================
+
+def a (n : Nat) : Nat := a (n - 1)
+termination_by n
+decreasing_by simp
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      (binders
+        (explicit_binder
+          name: (identifier)
+          type: (identifier)))
+      type: (identifier)
+      body: (app
+        fn: (identifier)
+        arg: (paren
+          (binary_op
+            lhs: (identifier)
+            rhs: (num_lit))))
+      (termination_by
+        (identifier))
+      (decreasing_by
+        stmt: (identifier)))))
+
+====================
+Set as a binding and as a function
+====================
+
+example : p := by
+  set x := f y with h
+  simp
+
+def a : M Unit := do
+  set s
+  g
+
+---
+
+(module
+  (declaration
+    (example
+      type: (identifier)
+      body: (by
+        stmt: (let
+          name: (identifier)
+          value: (app
+            fn: (identifier)
+            arg: (identifier))
+          (identifier))
+        stmt: (identifier))))
+  (declaration
+    (def
+      name: (identifier)
+      type: (app
+        fn: (identifier)
+        arg: (identifier))
+      body: (do_block
+        stmt: (app
+          fn: (identifier)
+          arg: (identifier))
+        stmt: (identifier)))))
+
+====================
+Boolean operators are left-associative
+====================
+
+#check a && b && c || d || e
+
+---
+
+(module
+  (check
+    term: (binary_op
+      lhs: (binary_op
+        lhs: (binary_op
+          lhs: (binary_op
+            lhs: (identifier)
+            rhs: (identifier))
+          rhs: (identifier))
+        rhs: (identifier))
+      rhs: (identifier))))

@@ -12,6 +12,7 @@ Comparisons bind tighter than connectives
       lhs: (binary_op
         lhs: (identifier)
         rhs: (identifier))
+      op: (operator)
       rhs: (binary_op
         lhs: (identifier)
         rhs: (identifier)))))
@@ -44,8 +45,10 @@ Conjunction is right-associative
   (check
     term: (binary_op
       lhs: (identifier)
+      op: (operator)
       rhs: (binary_op
         lhs: (identifier)
+        op: (operator)
         rhs: (identifier)))))
 
 ==============
@@ -92,6 +95,7 @@ Unary minus of a power
     term: (unary_op
       rhs: (binary_op
         lhs: (identifier)
+        op: (operator)
         rhs: (num_lit)))))
 
 ==============
@@ -107,7 +111,9 @@ Lattice operator in a comparison
     term: (binary_op
       lhs: (binary_op
         lhs: (identifier)
+        op: (operator)
         rhs: (identifier))
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -124,6 +130,7 @@ Pipeline takes the whole sum
       lhs: (binary_op
         lhs: (identifier)
         rhs: (identifier))
+      op: (operator)
       rhs: (identifier))))
 
 ==============
@@ -140,6 +147,7 @@ Dollar with a lead term
       lhs: (identifier)
       rhs: (binary_op
         lhs: (identifier)
+        op: (operator)
         rhs: (fun
           (binders
             (identifier))

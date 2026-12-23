@@ -11,8 +11,8 @@ fold, indent, locals, and injection queries live under `queries/`.
 
 A **static concrete-syntax** parser for the parts of Lean 4 that
 matter to editor tooling: highlighting, folding, indentation,
-scope-aware features. Coverage is still [far from
-complete](#coverage). Node names mirror Lean's own `SyntaxNodeKind`s
+scope-aware features. See [below](#coverage) for its
+coverage. Node names mirror Lean's own `SyntaxNodeKind`s
 where doing so costs nothing — `Lean.Parser.Command.import` becomes
 `import`, `Lean.Parser.Term.app` becomes `app`. Highlight captures use
 the nvim-treesitter naming that maps back to Lean's
@@ -34,14 +34,14 @@ Concretely, this grammar does **not** support:
 - User-defined `notation` / `syntax` / `macro` extensions. The
   `notation`, `prefix`, `infix`, `infixl`, `infixr`, `postfix`,
   `syntax`, `macro`, and `macro_rules` commands themselves parse, but
-  uses of the operators they introduce inside other code are only
-  recognized when they're already in the static operator table.
+  the grammar doesn't know the syntax they introduce. An unknown
+  mathematical symbol is parsed as an operator with the precedence of a
+  comparison.
 - The full set of Mathlib tactics. Tactics are uniformly parsed as
   generic term-shaped invocations; tooling can dispatch on the head
   identifier of an `app` node for highlighting.
-- Attributes on individual structure fields. Multi-name fields
-  (`x y : T`) parse, but only the first name is the field's `name`; the
-  others end up in its `binders`.
+- Several names in one structure field (`x y : T`) parse, but only the
+  first is the field's `name`; the others end up in its `binders`.
 
 `end` is treated as a top-level command rather than a nested closer.
 Files in lean4 and Mathlib routinely leave namespaces unclosed
@@ -50,34 +50,32 @@ better.
 
 ## Coverage
 
-About 13% of the files in Mathlib and 32% of those in Lean's own `src`
+About 65% of the files in Mathlib and 63% of those in Lean's own `src`
 directory parse without any error (December 2026). In the others, the
-errors are usually local, but can affect everything up to the next
-declaration or beyond. Common syntax that is still missing:
+errors are usually confined to one declaration. What is still missing is
+mostly notation that Mathlib defines, for example `K⟮X⟯`, `𝓝[≠] x` or
+`E →ₗᵢ⋆[𝕜] F`, and commands defined there, such as `deprecated_module`.
 
-- `calc` blocks
-- anonymous `have : T := …`
-- `let pat := e | alternative`
-- several patterns in one alternative (`| a | b => …`)
-- `if … then …` without `else` in `do` blocks
-- tactic clauses with patterns, such as `rcases h with ⟨x, y⟩`
-
-Some syntax parses without an error, but not into a useful tree: the
-lines of a `·` block and a `termination_by` clause become arguments of a
-single application.
+Tactics are parsed like function calls, also `cases` and `induction`. A
+call with further clauses (`using h`, `with x y`, `at h`, `| a | b`) is a
+`tactic` node.
 
 ## Layout
 
-Tactic and do blocks use the external scanner's indent stack. A
-newline-introduced indented region opens a block; subsequent same-
-indent lines are separators; a dedent or a closing bracket closes the
-block. EOF closes every open block. Unlike in Lean, a block can't start
-on the same line as its `by` or `do` and continue on the next.
+Lean's blocks depend on the column of their first token. The external
+scanner keeps a stack of these columns, and emits a token where a block
+starts, between its items, and where it ends. A closing bracket and the
+end of the file also end a block.
+
+A command keyword in column 0 ends everything that is still open, even
+brackets, so that an unfinished declaration doesn't affect the next one.
+The keywords are listed in `is_command_word` in the scanner: add new
+commands there, too.
 
 ## State-count budget
 
-The generated `parser.c` is currently about 19 MB, with 4,000 states,
-and compiles to a library of 3.5 MB. The grammar intentionally keeps
+The generated `parser.c` is currently about 22 MB, with 5,400 states,
+and compiles to a library of 4.2 MB. The grammar intentionally keeps
 tactic and do-element vocabularies generic to avoid LR state
 explosion. Two things are expensive, so double-check the budget after
 changing them:

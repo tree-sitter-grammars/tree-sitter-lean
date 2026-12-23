@@ -7,8 +7,10 @@
  *      internal lexer so word/keyword extraction works.
  *   2. Nested block/doc/module-doc comments.
  *   3. Raw string literals with matched `#`-delimiter counts.
- *   4. Layout-sensitive tokens `_indent`, `_dedent`, `_newline` that
- *      delimit tactic and do-block bodies.
+ *   4. Layout tokens that delimit blocks and their items: `_indent`,
+ *      `_block_start`, `_fields_start`, `_newline`, `_dedent`.
+ *   5. `_command_start`, before a command keyword in column 0. It limits the
+ *      effect of an error to one command.
  *
  * Lean's character classifications mirror `src/Init/Meta/Defs.lean`
  * upstream.
@@ -32,7 +34,11 @@ enum TokenType {
   DEDENT,
   NEWLINE,
   NORM_OPEN,
-  NORM_CLOSE,
+  BLOCK_START,
+  FIELDS_START,
+  BRACE_START,
+  COMMAND_START,
+  COMMAND_EXPECTED,
   ERROR_SENTINEL,
 };
 
@@ -249,7 +255,7 @@ static bool scan_block_or_doc_comment(TSLexer *lexer,
   }
 
   if (!scan_block_comment_body(lexer)) return false;
-  lexer->mark_end(lexer);
+  lexer->mark_end(lexer); /* the layout scan has already called it */
   lexer->result_symbol = kind;
   return true;
 }
@@ -289,118 +295,309 @@ static bool scan_raw_string_after_r(TSLexer *lexer) {
   }
 }
 
-/* ---------- layout (indent / dedent / newline) -------------------------- */
-
-/* What a layout scan found, and whether the caller may keep scanning. */
-enum LayoutResult {
-  LAYOUT_NONE,  /* No layout token; only whitespace was skipped. */
-  LAYOUT_TOKEN, /* `result_symbol` is set. */
-  LAYOUT_STOP,  /* No layout token, but other text was looked at. */
-};
-
-static bool is_closing_bracket(int32_t c) {
-  return c == ')' || c == ']' || c == '}'
-      || c == 0x27e9  /* ⟩ */
-      || c == 0x203a  /* › */
-      || c == 0x27e7  /* ⟧ */
-      || c == 0x27eb; /* ⟫ */
+/* Read an identifier component, as far as it fits. */
+static void scan_word(TSLexer *lexer, char word[32]) {
+  unsigned n = 0;
+  while (is_id_rest(lexer->lookahead)) {
+    if (n < 31) word[n] = lexer->lookahead < 0x80 ? (char)lexer->lookahead : '?';
+    n++; lexer->advance(lexer, false);
+  }
+  word[n < 31 ? n : 31] = 0;
 }
 
 /*
- * Compare the indent of the next content line with the innermost block:
- *
- *   indent > top  → push, emit INDENT
- *   indent < top  → pop one, emit DEDENT
- *   indent == top → emit NEWLINE
- *
- * The tokens are zero-width and end *before* the line break. Closing
- * two blocks at once, or closing one and then separating the next
- * statement, takes several tokens at the same position, so none of them
- * may consume it.
- *
- * Blank lines and lines with only a `--` comment don't participate. A
- * closing bracket ends the blocks opened inside the brackets, even
- * without a line break.
+ * After `set`: does a `:=` follow outside of brackets? It has to be on the
+ * same line unless there is a type, which can take several lines.
  */
-static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer,
-                                     const bool *valid_symbols) {
-  lexer->mark_end(lexer);
+static bool at_binding(TSLexer *lexer) {
+  int depth = 0;
+  bool type = false;
+  for (int n = 0; n < 1000 && !lexer->eof(lexer); n++) {
+    int32_t c = lexer->lookahead;
+    lexer->advance(lexer, false);
+    if (c == '(' || c == '{' || c == '[' || c == 0x27e8) depth++;
+    else if (c == ')' || c == '}' || c == ']' || c == 0x27e9) { if (--depth < 0) return false; }
+    else if (depth > 0) continue;
+    else if (c == ':') { if (lexer->lookahead == '=') return true; type = true; }
+    else if (c == ';' || (c == '\n' && !type)) return false;
+  }
+  return false;
+}
 
-  uint32_t indent = 0;
-  bool saw_newline = false;
-  bool saw_comment = false;
-  bool saw_minus = false;
-  for (;;) {
-    if (lexer->eof(lexer)) {
-      /* EOF closes every open block. */
-      saw_newline = true;
-      indent = 0;
-      break;
-    }
-    if (lexer->lookahead == '\n') {
-      indent = 0;
-      saw_newline = true;
-    } else if (lexer->lookahead == ' ') {
-      indent++;
-    } else if (lexer->lookahead == '\t') {
-      indent += 8;
-    } else if (lexer->lookahead == '-' && saw_newline) {
-      lexer->advance(lexer, false);
-      if (lexer->lookahead != '-') {
-        /* Not a comment, but a line starting with a minus sign. */
-        saw_minus = true;
-        break;
+/* ---------- commands ----------------------------------------------------- */
+
+static bool is_command_word(const char *w) {
+  static const char *const words[] = {
+    "abbrev", "add_decl_doc", "alias", "assert_not_exists", "assert_not_imported", "attribute", "axiom",
+    "builtin_initialize", "class", "coinductive", "constant", "declare_syntax_cat", "def", "elab", "elab_rules",
+    "end", "example", "export", "include", "inductive", "infix", "infixl", "infixr", "initialize",
+    "initialize_simps_projections", "instance", "lemma", "library_note", "local", "macro", "macro_rules",
+    "meta", "mutual", "namespace", "noncomputable", "nonrec", "notation", "notation3", "omit", "opaque", "open",
+    "partial", "postfix", "prefix", "private", "protected", "public", "register_builtin_option",
+    "register_option", "scoped", "section", "set_option", "structure", "syntax", "theorem", "unif_hint",
+    "universe", "unsafe", "variable", NULL};
+  for (int i = 0; words[i]; i++) if (!strcmp(w, words[i])) return true;
+  return false;
+}
+
+/* ---------- layout (indent / dedent / newline) -------------------------- */
+
+enum LayoutResult {
+  LAYOUT_NONE,   /* no token; only whitespace was consumed */
+  LAYOUT_TOKEN,
+  LAYOUT_WORD,   /* no token, but the lexer has consumed the start of an identifier */
+  LAYOUT_STOP,   /* no token, but the lexer has moved past more than whitespace */
+};
+
+static bool is_closer(int32_t c) {
+  return c == ')' || c == ']' || c == '}' || c == 0x27e9 /* ⟩ */ || c == 0x203a /* › */
+      || c == 0x27e7 /* ⟧ */ || c == 0x27eb /* ⟫ */ || c == 0x230b /* ⌋ */ || c == 0x2309 /* ⌉ */
+      || c == 0x2046 /* ⁆ */;
+}
+
+/* Characters that can only continue an expression, never start an item. */
+static bool is_infix_start(int32_t c) {
+  if (c == '|' || c == '=' || c == '>' || c == '+' || c == ',' || c == ':' || c == '^' || c == '%' || c == '\\') return true;
+  if (c == 0xd7 /* × */) return true;
+  if (c == 0x2190 /* ← */ || c == 0x2191 || c == 0x2193 || c == 0x21a5 || c == 0x21d1) return false;
+  if (c >= 0x2192 && c <= 0x21ff) return true;
+  if (c == 0x2200 || c == 0x2202 || c == 0x2203 || c == 0x2205 || c == 0x220f || c == 0x2210 || c == 0x2211
+      || c == 0x221a || c == 0x222b || c == 0x22a4 || c == 0x22a5 || c == 0x22a2 || (c >= 0x22c0 && c <= 0x22c3)) return false;
+  return c >= 0x2208 && c <= 0x22ff;
+}
+
+/* Keywords that continue the statement above them when in the same column. */
+static bool is_continuation_word(const char *w) {
+  static const char *const words[] = {"else", "then", "with", "from", "where", "using", "at",
+    "generalizing", "deriving", "termination_by", "decreasing_by", "do", "in", NULL};
+  for (int i = 0; words[i]; i++) if (!strcmp(w, words[i])) return true;
+  return false;
+}
+
+/* The top bit marks a block that a `,` doesn't end: a list of fields, or one that starts on a new line. */
+#define COMMA_FLAG 0x8000
+
+/*
+ * After `{` or `with`: does a `field := value` item follow, i.e. is there a
+ * `:=` before anything that a field's name and binders can't contain?
+ */
+static bool at_field_assignment(TSLexer *lexer) {
+  int depth = 0;
+  for (int n = 0; n < 400 && !lexer->eof(lexer); n++) {
+    int32_t c = lexer->lookahead;
+    if (depth == 0 && is_id_first(c)) {
+      char word[5] = {0}; unsigned len = 0;
+      while (is_id_rest(lexer->lookahead)) {
+        if (len < 4) word[len] = lexer->lookahead < 0x80 ? (char)lexer->lookahead : '?';
+        len++; lexer->advance(lexer, false);
       }
-      saw_comment = true;
-      while (lexer->lookahead != '\n' && !lexer->eof(lexer)) {
-        lexer->advance(lexer, false);
-      }
+      if (len == 4 && !strcmp(word, "with")) return false;
       continue;
-    } else if (lexer->lookahead != '\r') {
-      break;
     }
-    /* After a comment, the skipped text is no longer just whitespace. */
-    lexer->advance(lexer, !saw_comment);
+    if (c == '(' || c == '{' || c == '[' || c == 0x27e8 || c == 0x2983) depth++;
+    else if (c == ')' || c == '}' || c == ']' || c == 0x27e9 || c == 0x2984) { if (--depth < 0) return false; }
+    else if (depth == 0 && c == ':') { lexer->advance(lexer, false); return lexer->lookahead == '='; }
+    else if (depth == 0 && c != ' ' && c != '\n' && c != '\r' && c != '.' && c != ID_BEGIN_ESCAPE && c != ID_END_ESCAPE && !is_id_rest(c)) return false;
+    lexer->advance(lexer, false);
+  }
+  return false;
+}
+
+/*
+ * Layout tokens are zero-width and end before any whitespace. Ending two
+ * blocks at once, or ending one and separating the next item, takes several
+ * tokens at one position, so none of them may consume the line break.
+ */
+static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, const bool *valid) {
+  lexer->mark_end(lexer);
+  uint32_t indent = 0;
+  bool newline = false, comment = false, minus = false;
+  for (;;) {
+    int32_t c = lexer->lookahead;
+    if (lexer->eof(lexer)) { newline = true; indent = 0; break; }
+    if (c == '\n') { indent = 0; newline = true; }
+    else if (c == ' ') indent++;
+    else if (c == '\t') indent += 8;
+    else if (c == '-') {
+      uint32_t column = newline ? indent : lexer->get_column(lexer);
+      lexer->advance(lexer, false);
+      if (lexer->lookahead != '-') { minus = true; indent = column; break; }
+      /* Line comments don't take part in layout; look at the next line. */
+      if (!newline) return LAYOUT_STOP;
+      comment = true;
+      while (lexer->lookahead != '\n' && !lexer->eof(lexer)) lexer->advance(lexer, false);
+      continue;
+    }
+    else if (c != '\r') break;
+    lexer->advance(lexer, !comment);
   }
 
-  uint16_t top = *array_back(&scanner->indents);
-  bool closing = !saw_minus && is_closing_bracket(lexer->lookahead);
-  /* A `|` at or beyond the block's column continues the statement above
-     it (match alt, ctor alt), so it neither opens a block nor separates
-     statements. */
-  bool bar = !saw_minus && lexer->lookahead == '|';
+  char word[32] = {0};
+  enum LayoutResult none = comment || minus ? LAYOUT_STOP : LAYOUT_NONE;
+  const bool eof = lexer->eof(lexer);
+  const int32_t c = minus ? '-' : lexer->lookahead;
+  const bool fields = *array_back(&scanner->indents) & COMMA_FLAG;
+  const uint16_t top = *array_back(&scanner->indents) & ~COMMA_FLAG;
+  const bool nested = scanner->indents.size > 1;
 
-  if (valid_symbols[DEDENT] && scanner->indents.size > 1
-      && (closing || (saw_newline && (indent < top || lexer->eof(lexer))))) {
+  /* A command keyword in column 0 ends everything that is still open, even
+     brackets. If the grammar doesn't allow a command here, the token makes the
+     parser recover at the top level instead of reading on. */
+  const bool in_code = valid[SCANNED_IDENT] || valid[DEDENT] || valid[NEWLINE] || valid[BLOCK_START] || valid[COMMAND_START];
+  bool word_read = false;
+  if (newline && indent == 0 && !eof && !minus && in_code && !(valid[DEDENT] && nested && top > 0)) {
+    bool command = false;
+    if (c == '@' || c == '#') {
+      if (valid[COMMAND_EXPECTED] && !valid[COMMAND_START]) return none;
+      lexer->advance(lexer, false);
+      command = c == '@' ? lexer->lookahead == '[' : lexer->lookahead >= 'a' && lexer->lookahead <= 'z';
+      if (!command) return LAYOUT_STOP;
+    } else if (c >= 'a' && c <= 'z') {
+      word_read = true;
+      scan_word(lexer, word);
+      command = is_command_word(word) && lexer->lookahead != '.';
+      /* `public meta import` belongs to the header of the file. */
+      while (!strcmp(word, "public") || !strcmp(word, "meta")) {
+        if (lexer->lookahead != ' ') break;
+        while (lexer->lookahead == ' ') lexer->advance(lexer, false);
+        scan_word(lexer, word);
+        if (!strcmp(word, "import")) return LAYOUT_STOP;
+      }
+    }
+    if (command) {
+      /* Close the blocks one by one even if the grammar doesn't allow it here:
+         tree-sitter only looks back a few levels when it recovers, too few to
+         get from a nested block to the top level at once. */
+      if (nested) { array_pop(&scanner->indents); lexer->result_symbol = DEDENT; return LAYOUT_TOKEN; }
+      if (valid[COMMAND_EXPECTED] && !valid[COMMAND_START]) return LAYOUT_STOP;
+      array_clear(&scanner->indents);
+      array_push(&scanner->indents, 0);
+      lexer->result_symbol = COMMAND_START;
+      return LAYOUT_TOKEN;
+    }
+    if (word_read) none = comment ? LAYOUT_STOP : LAYOUT_WORD;
+  }
+
+#define EMIT(token) do { lexer->result_symbol = (token); return LAYOUT_TOKEN; } while (0)
+  if (valid[FIELDS_START] || valid[BRACE_START]) {
+    uint32_t column = newline || minus ? indent : lexer->get_column(lexer);
+    if (valid[FIELDS_START] && !minus && (is_id_first(c) || c == ID_BEGIN_ESCAPE) && at_field_assignment(lexer)) {
+      array_push(&scanner->indents, (uint16_t)column | COMMA_FLAG);
+      EMIT(FIELDS_START);
+    }
+    if (valid[BRACE_START]) EMIT(BRACE_START);
+    return LAYOUT_STOP;
+  }
+  if (valid[BLOCK_START] && !eof && (c != '/' )) {
+    uint32_t column = newline ? indent : minus ? indent : lexer->get_column(lexer);
+    if (!newline || column > top || (column == top && nested)) {
+      array_push(&scanner->indents, (uint16_t)column | (newline ? COMMA_FLAG : 0));
+      EMIT(BLOCK_START);
+    }
+    return none;
+  }
+  if (!newline) {
+    if (valid[DEDENT] && nested && (is_closer(c) || (c == ',' && valid[NEWLINE] && !fields))) {
+      array_pop(&scanner->indents);
+      EMIT(DEDENT);
+    }
+    return none;
+  }
+  if (valid[INDENT] && indent > top && c != '|') {
+    array_push(&scanner->indents, (uint16_t)indent | COMMA_FLAG);
+    EMIT(INDENT);
+  }
+  /* The steps of a `calc` may be indented less than its first step. */
+  if (c == '_' && valid[NEWLINE] && valid[DEDENT] && nested && indent < top
+      && indent > (*array_get(&scanner->indents, scanner->indents.size - 2) & ~COMMA_FLAG)) {
+    lexer->advance(lexer, false);
+    if (lexer->lookahead == ' ') { *array_back(&scanner->indents) = (uint16_t)indent | COMMA_FLAG; EMIT(NEWLINE); }
     array_pop(&scanner->indents);
-    lexer->result_symbol = DEDENT;
-    return LAYOUT_TOKEN;
+    EMIT(DEDENT);
   }
-  if (saw_newline && !bar && !lexer->eof(lexer)) {
-    if (valid_symbols[INDENT] && indent > top) {
-      array_push(&scanner->indents, (uint16_t)indent);
-      lexer->result_symbol = INDENT;
-      return LAYOUT_TOKEN;
-    }
-    if (valid_symbols[NEWLINE] && indent == top) {
-      lexer->result_symbol = NEWLINE;
-      return LAYOUT_TOKEN;
-    }
+  if (valid[DEDENT] && nested && (indent < top || eof || is_closer(c))) {
+    array_pop(&scanner->indents);
+    EMIT(DEDENT);
   }
-  return saw_comment || saw_minus ? LAYOUT_STOP : LAYOUT_NONE;
+  if (valid[NEWLINE] && indent == top && !eof) {
+    if (is_infix_start(c) || is_closer(c)) return none;
+    if (c == '<') {
+      lexer->advance(lexer, false);
+      if (lexer->lookahead == '-') EMIT(NEWLINE);
+      return LAYOUT_STOP;
+    }
+    if (c >= 'a' && c <= 'z') {
+      if (!word_read) scan_word(lexer, word);
+      if (is_continuation_word(word)) return LAYOUT_STOP;
+    }
+    EMIT(NEWLINE);
+  }
+#undef EMIT
+  return none;
+}
+
+/* ---------- error recovery ------------------------------------------------ */
+
+/* Is the lexer at the start of a command? Reads the first word. */
+static bool at_command(TSLexer *lexer) {
+  int32_t c = lexer->lookahead;
+  if (c == '@' || c == '#') {
+    advance(lexer);
+    return c == '@' ? lexer->lookahead == '[' : lexer->lookahead >= 'a' && lexer->lookahead <= 'z';
+  }
+  if (c < 'a' || c > 'z') return false;
+  char word[32];
+  scan_word(lexer, word);
+  return is_command_word(word) && lexer->lookahead != '.';
+}
+
+/*
+ * During recovery, tree-sitter ignores empty tokens, so this COMMAND_START
+ * includes the line break. If there is no way back to the top level, the
+ * command is skipped as a whole. Otherwise tree-sitter might prefer to skip
+ * only its keyword and to read the rest as a part of what is still open.
+ */
+static bool scan_recovery(struct Scanner *scanner, TSLexer *lexer) {
+  bool newline = false;
+  if (lexer->get_column(lexer) == 0 && at_command(lexer)) {
+    for (unsigned lines = 0; !lexer->eof(lexer) && lines < 100000;) {
+      if (lexer->lookahead != '\n') { advance(lexer); continue; }
+      lexer->mark_end(lexer);
+      advance(lexer);
+      lines++;
+      int32_t c = lexer->lookahead;
+      if (is_id_first(c) || c == '@' || c == '#' || c == '/' || c == '-') break;
+    }
+    if (lexer->eof(lexer)) lexer->mark_end(lexer);
+    lexer->result_symbol = ERROR_SENTINEL;
+    return true;
+  }
+  while (lexer->lookahead == ' ' || lexer->lookahead == '\t' || lexer->lookahead == '\r' || lexer->lookahead == '\n') {
+    newline |= lexer->lookahead == '\n';
+    advance(lexer);
+  }
+  if (!newline || lexer->eof(lexer) || lexer->get_column(lexer) != 0) return false;
+  lexer->mark_end(lexer);
+  if (!at_command(lexer)) return false;
+  array_clear(&scanner->indents);
+  array_push(&scanner->indents, 0);
+  lexer->result_symbol = COMMAND_START;
+  return true;
 }
 
 /* ---------- dispatch ----------------------------------------------------- */
 
 static bool scan(struct Scanner *scanner, TSLexer *lexer,
                  const bool *valid_symbols) {
-  if (valid_symbols[ERROR_SENTINEL]) return false;
+  /* All tokens are valid during error recovery. */
+  if (valid_symbols[ERROR_SENTINEL]) return scan_recovery(scanner, lexer);
 
-  /* Layout tokens have to be considered before the whitespace skip —
-     they're triggered by newlines and leading-line indentation. */
-  if (valid_symbols[INDENT] || valid_symbols[DEDENT] || valid_symbols[NEWLINE]) {
-    enum LayoutResult result = scan_layout(scanner, lexer, valid_symbols);
-    if (result != LAYOUT_NONE) return result == LAYOUT_TOKEN;
+  enum LayoutResult r = scan_layout(scanner, lexer, valid_symbols);
+  if (r == LAYOUT_TOKEN) return true;
+  if (r == LAYOUT_STOP) return false;
+  if (r == LAYOUT_WORD) {
+    if (lexer->lookahead == '"' || lexer->lookahead == '#') return valid_symbols[RAW_STRING_LITERAL] && scan_raw_string_after_r(lexer);
+    return valid_symbols[SCANNED_IDENT] && scan_identifier_continue(lexer, false);
   }
 
   /* Skip plain whitespace so the rest of the scanner's view matches
@@ -412,22 +609,20 @@ static bool scan(struct Scanner *scanner, TSLexer *lexer,
     skip(lexer);
   }
 
-  /* Norm bars `‖ … ‖`. The same glyph opens and closes, disambiguated
-     by parser context: prefer CLOSE (only valid once a norm is open and
-     its term parsed) so non-nested `‖x‖` closes eagerly; otherwise OPEN.
-     A trailing `₊` (non-negative norm `‖x‖₊`) folds into the close. */
-  if (lexer->lookahead == NORM_BAR
-      && (valid_symbols[NORM_OPEN] || valid_symbols[NORM_CLOSE])) {
+  /* Lean parses norms as `atomic("‖" noWs) term noWs "‖"`: only an opening
+     bar is directly followed by an operand. The closing bar is an ordinary
+     token, so it doesn't stop tree-sitter from merging states. */
+  if (lexer->lookahead == NORM_BAR && valid_symbols[NORM_OPEN]) {
     advance(lexer);
-    if (valid_symbols[NORM_CLOSE]) {
-      if (lexer->lookahead == SUBSCRIPT_PLUS) advance(lexer);
+    int32_t c = lexer->lookahead;
+    if (is_id_first(c) || is_digit_ascii(c) || c == NORM_BAR || c == '(' || c == '[' || c == '{' || c == '-' || c == '@' || c == '$'
+        || c == '.' || c == 0x27e8 || c == 0xb7 || c == 0x2191 || c == 0x21d1 || c == 0x222b || c == 0x2211 || c == 0x220f
+        || c == 0x27ea || c == 0x221a || c == 0xab) {
       lexer->mark_end(lexer);
-      lexer->result_symbol = NORM_CLOSE;
+      lexer->result_symbol = NORM_OPEN;
       return true;
     }
-    lexer->mark_end(lexer);
-    lexer->result_symbol = NORM_OPEN;
-    return true;
+    return false;
   }
 
   if ((valid_symbols[BLOCK_COMMENT]
@@ -436,6 +631,24 @@ static bool scan(struct Scanner *scanner, TSLexer *lexer,
       && lexer->lookahead == '/') {
     if (scan_block_or_doc_comment(lexer, valid_symbols)) return true;
     return false;
+  }
+
+  /* `set x := v` binds a name, but `set` is also a function on states. */
+  if (lexer->lookahead == 's' && valid_symbols[SCANNED_IDENT]) {
+    advance(lexer);
+    if (lexer->lookahead == 'e') {
+      advance(lexer);
+      if (lexer->lookahead == 't') {
+        advance(lexer);
+        if (lexer->lookahead == ' ') {
+          lexer->mark_end(lexer);
+          if (at_binding(lexer)) return false;
+          lexer->result_symbol = SCANNED_IDENT;
+          return true;
+        }
+      }
+    }
+    return scan_identifier_continue(lexer, false);
   }
 
   /* `r` may start either a raw string or an identifier. Both can be
