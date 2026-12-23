@@ -37970,7 +37970,17 @@
   {
     "type": "operator_section",
     "named": true,
-    "fields": {}
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "operator",
+          "named": true
+        }
+      ]
+    }
   },
   {
     "type": "or_pattern",
@@ -56073,19 +56083,7 @@
             "named": false
           },
           {
-            "type": "*...<",
-            "named": false
-          },
-          {
-            "type": "*...=",
-            "named": false
-          },
-          {
             "type": "-",
-            "named": false
-          },
-          {
-            "type": "...*",
             "named": false
           },
           {
@@ -56093,27 +56091,11 @@
             "named": false
           },
           {
-            "type": "<...*",
-            "named": false
-          },
-          {
-            "type": "@&",
-            "named": false
-          },
-          {
             "type": "operator",
             "named": true
           },
           {
-            "type": "~~~",
-            "named": false
-          },
-          {
             "type": "¬",
-            "named": false
-          },
-          {
-            "type": "⅟",
             "named": false
           },
           {
@@ -56129,43 +56111,11 @@
             "named": false
           },
           {
-            "type": "↥",
-            "named": false
-          },
-          {
-            "type": "↧",
-            "named": false
-          },
-          {
             "type": "↾",
             "named": false
           },
           {
-            "type": "↿",
-            "named": false
-          },
-          {
-            "type": "⇑",
-            "named": false
-          },
-          {
             "type": "∂",
-            "named": false
-          },
-          {
-            "type": "√",
-            "named": false
-          },
-          {
-            "type": "⋂₀",
-            "named": false
-          },
-          {
-            "type": "⋃₀",
-            "named": false
-          },
-          {
-            "type": "￢",
             "named": false
           }
         ]
@@ -58955,14 +58905,6 @@
     "named": false
   },
   {
-    "type": "*...<",
-    "named": false
-  },
-  {
-    "type": "*...=",
-    "named": false
-  },
-  {
     "type": "+",
     "named": false
   },
@@ -58984,10 +58926,6 @@
   },
   {
     "type": ",+",
-    "named": false
-  },
-  {
-    "type": ",?",
     "named": false
   },
   {
@@ -59015,10 +58953,6 @@
     "named": false
   },
   {
-    "type": "...*",
-    "named": false
-  },
-  {
     "type": ".{",
     "named": false
   },
@@ -59043,15 +58977,7 @@
     "named": false
   },
   {
-    "type": ";*",
-    "named": false
-  },
-  {
     "type": "<-",
-    "named": false
-  },
-  {
-    "type": "<...*",
     "named": false
   },
   {
@@ -59092,10 +59018,6 @@
   },
   {
     "type": "@",
-    "named": false
-  },
-  {
-    "type": "@&",
     "named": false
   },
   {
@@ -59164,10 +59086,6 @@
   },
   {
     "type": "axiom",
-    "named": false
-  },
-  {
-    "type": "axioms",
     "named": false
   },
   {
@@ -59317,14 +59235,6 @@
     "named": false
   },
   {
-    "type": "eqns",
-    "named": false
-  },
-  {
-    "type": "equations",
-    "named": false
-  },
-  {
     "type": "escape_sequence",
     "named": true
   },
@@ -59441,14 +59351,6 @@
     "named": false
   },
   {
-    "type": "instances",
-    "named": false
-  },
-  {
-    "type": "leading_parser",
-    "named": false
-  },
-  {
     "type": "lemma",
     "named": false
   },
@@ -59510,10 +59412,6 @@
     "named": false
   },
   {
-    "type": "mod_cast",
-    "named": false
-  },
-  {
     "type": "module",
     "named": false
   },
@@ -59536,10 +59434,6 @@
   },
   {
     "type": "namespace",
-    "named": false
-  },
-  {
-    "type": "nomatch",
     "named": false
   },
   {
@@ -59615,10 +59509,6 @@
     "named": false
   },
   {
-    "type": "raw",
-    "named": false
-  },
-  {
     "type": "raw_string",
     "named": true
   },
@@ -59664,10 +59554,6 @@
   },
   {
     "type": "show",
-    "named": false
-  },
-  {
-    "type": "sig",
     "named": false
   },
   {
@@ -59736,10 +59622,6 @@
     "named": false
   },
   {
-    "type": "trailing_parser",
-    "named": false
-  },
-  {
     "type": "try",
     "named": false
   },
@@ -59804,10 +59686,6 @@
     "named": false
   },
   {
-    "type": "|*",
-    "named": false
-  },
-  {
     "type": "|>",
     "named": false
   },
@@ -59829,10 +59707,6 @@
   },
   {
     "type": "}}",
-    "named": false
-  },
-  {
-    "type": "~~~",
     "named": false
   },
   {
@@ -59892,10 +59766,6 @@
     "named": false
   },
   {
-    "type": "⅟",
-    "named": false
-  },
-  {
     "type": "←",
     "named": false
   },
@@ -59916,27 +59786,11 @@
     "named": false
   },
   {
-    "type": "↥",
-    "named": false
-  },
-  {
     "type": "↦",
     "named": false
   },
   {
-    "type": "↧",
-    "named": false
-  },
-  {
     "type": "↾",
-    "named": false
-  },
-  {
-    "type": "↿",
-    "named": false
-  },
-  {
-    "type": "⇑",
     "named": false
   },
   {
@@ -59960,14 +59814,6 @@
     "named": false
   },
   {
-    "type": "∅",
-    "named": false
-  },
-  {
-    "type": "√",
-    "named": false
-  },
-  {
     "type": "∞",
     "named": false
   },
@@ -59984,23 +59830,7 @@
     "named": false
   },
   {
-    "type": "⊤",
-    "named": false
-  },
-  {
     "type": "⊥",
-    "named": false
-  },
-  {
-    "type": "⋂₀",
-    "named": false
-  },
-  {
-    "type": "⋃₀",
-    "named": false
-  },
-  {
-    "type": "⋯",
     "named": false
   },
   {
@@ -60025,10 +59855,6 @@
   },
   {
     "type": "⌝",
-    "named": false
-  },
-  {
-    "type": "✓",
     "named": false
   },
   {
@@ -60061,10 +59887,6 @@
   },
   {
     "type": "⦄",
-    "named": false
-  },
-  {
-    "type": "￢",
     "named": false
   }
 ]
