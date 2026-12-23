@@ -12,21 +12,22 @@ theorem a : x = z := calc
   (declaration
     (theorem
       name: (identifier)
-      type: (binary_op
-        lhs: (identifier)
-        rhs: (identifier))
+      type: (binary_operation
+        left: (identifier)
+        right: (identifier))
       body: (calc
-        stmt: (block_assign
-          name: (binary_op
-            lhs: (identifier)
-            rhs: (identifier))
-          value: (identifier))
-        stmt: (block_assign
-          name: (binary_op
-            lhs: (hole)
-            rhs: (identifier))
-          value: (by
-            stmt: (identifier)))))))
+        (calc_step
+          relation: (binary_operation
+            left: (identifier)
+            right: (identifier))
+          proof: (identifier))
+        (calc_step
+          relation: (binary_operation
+            left: (hole)
+            right: (identifier))
+          proof: (by
+            (tactic
+              name: (identifier))))))))
 
 ====================
 Anonymous have
@@ -43,12 +44,12 @@ example : p := by
     (example
       type: (identifier)
       body: (by
-        stmt: (have
+        (have
           type: (identifier)
           value: (identifier))
-        stmt: (app
-          fn: (identifier)
-          arg: (identifier))))))
+        (tactic
+          name: (identifier)
+          argument: (identifier))))))
 
 ====================
 Let with an alternative
@@ -64,16 +65,17 @@ def a := do
   (declaration
     (def
       name: (identifier)
-      body: (do_block
-        stmt: (let
-          name: (identifier)
-          (binders
-            (identifier))
+      body: (do
+        (let
+          pattern: (application
+            function: (identifier)
+            argument: (identifier))
           value: (identifier)
-          else: (return))
-        stmt: (app
-          fn: (identifier)
-          arg: (identifier))))))
+          else: (else_alternative
+            body: (return)))
+        (application
+          function: (identifier)
+          argument: (identifier))))))
 
 ====================
 If without else
@@ -90,11 +92,11 @@ def a := do
   (declaration
     (def
       name: (identifier)
-      body: (do_block
-        stmt: (if_then_else
-          cond: (identifier)
-          stmt: (identifier))
-        stmt: (identifier)))))
+      body: (do
+        (if
+          condition: (identifier)
+          then: (identifier))
+        (identifier)))))
 
 ====================
 Rcases patterns
@@ -111,17 +113,19 @@ example : p := by
     (example
       type: (identifier)
       body: (by
-        stmt: (tactic
-          tactic: (app
-            fn: (identifier)
-            arg: (identifier))
-          (anon_ctor
-            (identifier)
-            (or_pat
-              (identifier)
-              (identifier)))
-          (identifier))
-        stmt: (identifier)))))
+        (tactic
+          name: (identifier)
+          argument: (identifier)
+          (with_clause
+            (or_pattern
+              (tuple_pattern
+                (identifier)
+                (or_pattern
+                  (identifier)
+                  (identifier)))
+              (identifier))))
+        (tactic
+          name: (identifier))))))
 
 ====================
 Focused blocks
@@ -140,14 +144,17 @@ example : p := by
     (example
       type: (identifier)
       body: (by
-        stmt: (identifier)
-        stmt: (cdot_block
-          stmt: (identifier)
-          stmt: (identifier))
-        stmt: (cdot_block
-          stmt: (app
-            fn: (identifier)
-            arg: (identifier)))))))
+        (tactic
+          name: (identifier))
+        (tactic_block
+          (tactic
+            name: (identifier))
+          (tactic
+            name: (identifier)))
+        (tactic_block
+          (tactic
+            name: (identifier)
+            argument: (identifier)))))))
 
 ====================
 Try, catch and finally
@@ -167,16 +174,16 @@ def a := do
   (declaration
     (def
       name: (identifier)
-      body: (do_block
-        stmt: (try
-          stmt: (identifier))
-        stmt: (catch
-          name: (identifier)
-          stmt: (app
-            fn: (identifier)
-            arg: (identifier)))
-        stmt: (finally
-          stmt: (identifier))))))
+      body: (do
+        (try
+          body: (identifier)
+          (catch
+            name: (identifier)
+            body: (application
+              function: (identifier)
+              argument: (identifier)))
+          (finally
+            body: (identifier)))))))
 
 ====================
 Termination hint
@@ -192,21 +199,22 @@ decreasing_by simp
   (declaration
     (def
       name: (identifier)
-      (binders
+      binders: (binders
         (explicit_binder
           name: (identifier)
           type: (identifier)))
       type: (identifier)
-      body: (app
-        fn: (identifier)
-        arg: (paren
-          (binary_op
-            lhs: (identifier)
-            rhs: (num_lit))))
+      body: (application
+        function: (identifier)
+        argument: (parenthesized
+          (binary_operation
+            left: (identifier)
+            right: (number))))
       (termination_by
-        (identifier))
+        measure: (identifier))
       (decreasing_by
-        stmt: (identifier)))))
+        body: (tactic
+          name: (identifier))))))
 
 ====================
 Set as a binding and as a function
@@ -227,24 +235,25 @@ def a : M Unit := do
     (example
       type: (identifier)
       body: (by
-        stmt: (let
+        (let
           name: (identifier)
-          value: (app
-            fn: (identifier)
-            arg: (identifier))
-          (identifier))
-        stmt: (identifier))))
+          value: (application
+            function: (identifier)
+            argument: (identifier))
+          proof: (identifier))
+        (tactic
+          name: (identifier)))))
   (declaration
     (def
       name: (identifier)
-      type: (app
-        fn: (identifier)
-        arg: (identifier))
-      body: (do_block
-        stmt: (app
-          fn: (identifier)
-          arg: (identifier))
-        stmt: (identifier)))))
+      type: (application
+        function: (identifier)
+        argument: (identifier))
+      body: (do
+        (application
+          function: (identifier)
+          argument: (identifier))
+        (identifier)))))
 
 ====================
 Boolean operators are left-associative
@@ -255,13 +264,105 @@ Boolean operators are left-associative
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (binary_op
-        lhs: (binary_op
-          lhs: (binary_op
-            lhs: (identifier)
-            rhs: (identifier))
-          rhs: (identifier))
-        rhs: (identifier))
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (binary_operation
+        left: (binary_operation
+          left: (binary_operation
+            left: (identifier)
+            right: (identifier))
+          right: (identifier))
+        right: (identifier))
+      right: (identifier))))
+
+====================
+For loop with several ranges
+====================
+
+def f := do
+  for h : x in xs, y in [0:n] do
+    unless a do continue
+    break
+  return b
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (for
+          (for_range
+            name: (identifier)
+            pattern: (identifier)
+            range: (identifier))
+          (for_range
+            pattern: (identifier)
+            range: (range
+              start: (number)
+              stop: (identifier)))
+          body: (unless
+            condition: (identifier)
+            body: (continue))
+          body: (break))
+        (return
+          value: (identifier))))))
+
+====================
+If let with else if
+====================
+
+def f := do
+  if let some x := a then
+    b
+  else if h : c then
+    d
+  else
+    e
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (if
+          pattern: (application
+            function: (identifier)
+            argument: (identifier))
+          condition: (identifier)
+          then: (identifier)
+          else: (if
+            name: (identifier)
+            condition: (identifier)
+            then: (identifier)
+            else: (identifier)))))))
+
+====================
+While and repeat
+====================
+
+def f := do
+  while x < y do
+    a
+  repeat
+    b
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (while
+          condition: (binary_operation
+            left: (identifier)
+            operator: (operator)
+            right: (identifier))
+          body: (identifier))
+        (repeat
+          body: (identifier))))))

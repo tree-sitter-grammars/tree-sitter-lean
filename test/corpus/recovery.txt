@@ -16,7 +16,8 @@ theorem b : q := by
       name: (identifier)
       type: (identifier)
       body: (by
-        stmt: (identifier)
+        (tactic
+          name: (identifier))
         (ERROR
           (identifier)))))
   (declaration
@@ -24,7 +25,8 @@ theorem b : q := by
       name: (identifier)
       type: (identifier)
       body: (by
-        stmt: (identifier)))))
+        (tactic
+          name: (identifier))))))
 
 ====================
 Unclosed binder
@@ -137,13 +139,13 @@ def b := 1
   (declaration
     (def
       name: (identifier)
-      body: (do_block
+      body: (do
         (ERROR
           name: (identifier)))))
   (declaration
     (def
       name: (identifier)
-      body: (num_lit))))
+      body: (number))))
 
 ====================
 Unclosed bracket in nested blocks
@@ -166,22 +168,25 @@ theorem b : q := rfl
       name: (identifier)
       type: (identifier)
       body: (by
-        stmt: (identifier)
-        stmt: (cdot_block
-          stmt: (app
-            fn: (identifier)
-            arg: (identifier))
-          stmt: (cdot_block
-            stmt: (app
-              fn: (identifier)
-              arg: (identifier))
-            stmt: (cdot_block
-              stmt: (identifier)
+        (tactic
+          name: (identifier))
+        (tactic_block
+          (tactic
+            name: (identifier)
+            argument: (identifier))
+          (tactic_block
+            (tactic
+              name: (identifier)
+              argument: (identifier))
+            (tactic_block
+              (tactic
+                name: (identifier))
               (ERROR
                 (identifier))))))))
   (declaration
     (attributes
-      name: (identifier))
+      (attribute
+        name: (identifier)))
     (theorem
       name: (identifier)
       type: (identifier)
@@ -200,7 +205,8 @@ theorem b : q := rfl
 
 (module
   (ERROR
-    name: (identifier))
+    (attribute
+      name: (identifier)))
   (declaration
     (theorem
       name: (identifier)
@@ -225,13 +231,12 @@ def a := f
   (declaration
     (def
       name: (identifier)
-      body: (app
-        fn: (app
-          fn: (app
-            fn: (identifier)
-            arg: (identifier))
-          arg: (identifier))
-        arg: (identifier)))))
+      body: (identifier)))
+  (declaration
+    (custom_command
+      name: (identifier)
+      argument: (identifier)
+      argument: (identifier))))
 
 ====================
 Empty blocks in a block
@@ -256,27 +261,28 @@ def c := do
       name: (identifier)
       type: (identifier)
       body: (by
-        stmt: (identifier)
-        stmt: (cdot_block
-          stmt: (have
+        (tactic
+          name: (identifier))
+        (tactic_block
+          (have
             type: (identifier)
             value: (by)))
-        stmt: (cdot_block
-          stmt: (identifier)))))
+        (tactic_block
+          (tactic
+            name: (identifier))))))
   (declaration
     (def
       name: (identifier)
-      body: (do_block
-        stmt: (for_in
-          name: (identifier)
-          range: (app
-            fn: (identifier)
-            arg: (do_block))))))
+      body: (do
+        (for
+          (for_range
+            pattern: (identifier)
+            range: (identifier))))))
   (declaration
     (def
       name: (identifier)
-      body: (do_block
-        stmt: (try)))))
+      body: (do
+        (try)))))
 
 ====================
 Unfinished code at the end of the file
@@ -294,17 +300,17 @@ theorem a : p := by
       name: (identifier)
       type: (identifier)
       body: (by
-        stmt: (tactic
-          tactic: (app
-            fn: (identifier)
-            arg: (identifier))
-          (match_alt
-            pattern: (identifier)
-            body: (app
-              fn: (identifier)
-              arg: (list_lit
-                (identifier)
-                (MISSING "]")))))))))
+        (tactic
+          name: (identifier)
+          argument: (identifier)
+          (with_clause
+            (alternative
+              pattern: (identifier)
+              body: (tactic
+                name: (identifier)
+                argument: (list
+                  (identifier)
+                  (MISSING "]"))))))))))
 
 ====================
 Unclosed list with several entries
@@ -323,13 +329,13 @@ theorem b : q := rfl
       name: (identifier)
       type: (identifier)
       body: (by
-        stmt: (app
-          fn: (identifier)
-          arg: (list_lit
+        (tactic
+          name: (identifier)
+          argument: (list
             (identifier)
-            (app
-              fn: (identifier)
-              arg: (identifier))
+            (application
+              function: (identifier)
+              argument: (identifier))
             (identifier)
             (MISSING "]"))))))
   (declaration
@@ -354,12 +360,12 @@ theorem b : q := rfl
     (theorem
       name: (identifier)
       type: (identifier)
-      body: (app
-        fn: (identifier)
-        arg: (paren
-          (app
-            fn: (identifier)
-            arg: (identifier))
+      body: (application
+        function: (identifier)
+        argument: (parenthesized
+          (application
+            function: (identifier)
+            argument: (identifier))
           (MISSING ")")))))
   (doc_comment)
   (declaration
@@ -385,16 +391,16 @@ theorem b : q := rfl
       name: (identifier)
       type: (identifier)
       body: (by
-        stmt: (app
-          fn: (app
-            fn: (identifier)
-            arg: (identifier))
-          arg: (paren
-            (app
-              fn: (identifier)
-              arg: (list_lit
-                (identifier)
-                (MISSING "]"))))))))
+        (tactic
+          name: (identifier)
+          argument: (application
+            function: (identifier)
+            argument: (parenthesized
+              (application
+                function: (identifier)
+                argument: (list
+                  (identifier)
+                  (MISSING "]")))))))))
   (declaration
     (theorem
       name: (identifier)

@@ -14,8 +14,7 @@ prelude
 
 ---
 
-(module
-  (prelude))
+(module)
 
 ==============
 Module token then prelude
@@ -26,9 +25,7 @@ prelude
 
 ---
 
-(module
-  (moduleTk)
-  (prelude))
+(module)
 
 ==============
 Single import
@@ -82,7 +79,6 @@ public import Foo
 
 (module
   (import
-    (public)
     name: (identifier)))
 
 ==============
@@ -95,7 +91,6 @@ meta import Foo.Bar
 
 (module
   (import
-    (meta)
     name: (identifier)))
 
 ==============
@@ -108,7 +103,4 @@ public meta import all Foo
 
 (module
   (import
-    (public)
-    (meta)
-    (all)
     name: (identifier)))

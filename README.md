@@ -12,14 +12,9 @@ fold, indent, locals, and injection queries live under `queries/`.
 A **static concrete-syntax** parser for the parts of Lean 4 that
 matter to editor tooling: highlighting, folding, indentation,
 scope-aware features. See [below](#coverage) for its
-coverage. Node names mirror Lean's own `SyntaxNodeKind`s
-where doing so costs nothing — `Lean.Parser.Command.import` becomes
-`import`, `Lean.Parser.Term.app` becomes `app`. Highlight captures use
-the nvim-treesitter naming that maps back to Lean's
-[`SemanticTokenType`][stt] vocabulary, so cold-start coloring lines up
-with what the LSP server emits at runtime.
-
-[stt]: https://github.com/leanprover/lean4/blob/master/src/Lean/Data/Lsp/LanguageFeatures.lean
+coverage. Nodes are named after what they are (`application`,
+`binary_operation`, `structure_instance`, …), and their parts are
+fields. Highlight captures use the nvim-treesitter names.
 
 ## What this is *not*
 
@@ -37,11 +32,9 @@ Concretely, this grammar does **not** support:
   the grammar doesn't know the syntax they introduce. An unknown
   mathematical symbol is parsed as an operator with the precedence of a
   comparison.
-- The full set of Mathlib tactics. Tactics are uniformly parsed as
-  generic term-shaped invocations; tooling can dispatch on the head
-  identifier of an `app` node for highlighting.
-- Several names in one structure field (`x y : T`) parse, but only the
-  first is the field's `name`; the others end up in its `binders`.
+- Tactics by name. All of them, also those of Mathlib, are parsed as a
+  `tactic` with a `name` and arguments; tooling can use the `name` for
+  highlighting.
 
 `end` is treated as a top-level command rather than a nested closer.
 Files in lean4 and Mathlib routinely leave namespaces unclosed
@@ -50,15 +43,30 @@ better.
 
 ## Coverage
 
-About 65% of the files in Mathlib and 64% of those in Lean's own `src`
-directory parse without any error (December 2026). In the others, the
-errors are usually confined to one declaration. What is still missing is
-mostly notation that Mathlib defines, for example `K⟮X⟯`, `𝓝[≠] x` or
-`E →ₗᵢ⋆[𝕜] F`, and commands defined there, such as `deprecated_module`.
+The goal is to parse Lean itself completely. Notation that is defined in
+libraries comes second.
 
-Tactics are parsed like function calls, also `cases` and `induction`. A
-call with further clauses (`using h`, `with x y`, `at h`, `| a | b`) is a
-`tactic` node.
+| Files | without any error |
+| --- | --- |
+| Lean's own `src` directory | 98% |
+| Lean's tests | 92% |
+| Mathlib | 78% |
+
+(December 2026. Lean's tests include some that are not valid.) In the
+others, the errors are usually confined to one declaration. For 97% of the
+files in `src`, the tree also agrees with that of Lean's own parser about
+what belongs together.
+
+Of Lean's syntax, a few rare forms are missing, like the `requires` and
+`ensures` clauses of a declaration. Of Mathlib's, it is mostly notation with
+brackets or bars of its own, for example `K⟮X⟯`, `|x|`, `𝓝[≠] x`, or
+`{f n | n : ℕ}`.
+
+Tactics with a term as their argument (`exact`, `rw`, …), with a block
+(`all_goals`, `case`, …), or with alternatives (`cases`, `induction`, …)
+are known to the scanner, see `is_term_tactic` there. Any other name takes
+arguments like a function. Clauses (`at h`, `using h`, `with x y`,
+`generalizing x`) are nodes of their own.
 
 ## Layout
 
@@ -74,8 +82,8 @@ commands there, too.
 
 ## State-count budget
 
-The generated `parser.c` is currently about 8 MB, with 2,600 states, and
-compiles to a library of 1.6 MB. Every context of a term (in parentheses,
+The generated `parser.c` is currently about 15 MB, with 4,400 states, and
+compiles to a library of 3.5 MB. Every context of a term (in parentheses,
 before `then`, in a block, …) would need its own copy of all term states,
 which more than doubled the size, and made it take 50 times as long to
 generate.
@@ -85,10 +93,10 @@ scanner makes sure that only the layout tokens and brackets that fit are
 used. This is explained in `grammar.js` under "Follow sets". If the number
 of states goes up a lot after a change, there is probably a term, an
 argument, or a list of binders in a new context where fewer tokens are
-valid. CI fails if there are more than 3,000 states.
+valid. CI fails if there are more than 5,000 states.
 
-The grammar also keeps the tactic and do-element vocabularies generic to
-avoid more states.
+The grammar also keeps the vocabulary of tactics generic to avoid more
+states.
 
 ## Layout
 

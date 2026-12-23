@@ -10,7 +10,7 @@ def foo := 1
   (declaration
     (def
       name: (identifier)
-      body: (num_lit))))
+      body: (number))))
 
 ==============
 Def with binders
@@ -24,15 +24,15 @@ def add (x y : Nat) : Nat := x + y
   (declaration
     (def
       name: (identifier)
-      (binders
+      binders: (binders
         (explicit_binder
           name: (identifier)
           name: (identifier)
           type: (identifier)))
       type: (identifier)
-      body: (binary_op
-        lhs: (identifier)
-        rhs: (identifier)))))
+      body: (binary_operation
+        left: (identifier)
+        right: (identifier)))))
 
 ==============
 Theorem
@@ -46,15 +46,15 @@ theorem foo (p : Prop) : p → p := fun h => h
   (declaration
     (theorem
       name: (identifier)
-      (binders
+      binders: (binders
         (explicit_binder
           name: (identifier)
-          type: (prop_const)))
-      type: (binary_op
-        lhs: (identifier)
-        rhs: (identifier))
+          type: (sort)))
+      type: (binary_operation
+        left: (identifier)
+        right: (identifier))
       body: (fun
-        (binders
+        binders: (binders
           (identifier))
         body: (identifier)))))
 
@@ -69,7 +69,7 @@ example : True := trivial
 (module
   (declaration
     (example
-      type: (true_const)
+      type: (identifier)
       body: (identifier))))
 
 ==============
@@ -82,7 +82,7 @@ abbrev N := Nat
 
 (module
   (declaration
-    (abbrev
+    (def
       name: (identifier)
       body: (identifier))))
 
@@ -99,14 +99,14 @@ axiom em : ∀ p : Prop, p ∨ ¬ p
     (axiom
       name: (identifier)
       type: (forall
-        (binders
+        binders: (binders
           (identifier))
-        type: (prop_const)
-        body: (binary_op
-          lhs: (identifier)
-          op: (operator)
-          rhs: (unary_op
-            rhs: (identifier)))))))
+        type: (sort)
+        body: (binary_operation
+          left: (identifier)
+          operator: (operator)
+          right: (unary_operation
+            operand: (identifier)))))))
 
 ==============
 Instance with name
@@ -120,9 +120,9 @@ instance foo : Bar Nat := default
   (declaration
     (instance
       name: (identifier)
-      type: (app
-        fn: (identifier)
-        arg: (identifier))
+      type: (application
+        function: (identifier)
+        argument: (identifier))
       body: (identifier))))
 
 ==============
@@ -136,9 +136,9 @@ instance : Bar Nat := default
 (module
   (declaration
     (instance
-      type: (app
-        fn: (identifier)
-        arg: (identifier))
+      type: (application
+        function: (identifier)
+        argument: (identifier))
       body: (identifier))))
 
 ==============
@@ -151,10 +151,10 @@ private noncomputable def foo := 1
 
 (module
   (declaration
-    (decl_modifiers)
+    (modifiers)
     (def
       name: (identifier)
-      body: (num_lit))))
+      body: (number))))
 
 ==============
 Attributes
@@ -167,12 +167,13 @@ Attributes
 (module
   (declaration
     (attributes
-      name: (identifier))
+      (attribute
+        name: (identifier)))
     (theorem
       name: (identifier)
-      type: (binary_op
-        lhs: (num_lit)
-        rhs: (num_lit))
+      type: (binary_operation
+        left: (number)
+        right: (number))
       body: (identifier))))
 
 ==============
@@ -186,11 +187,13 @@ Multiple attributes
 (module
   (declaration
     (attributes
-      name: (identifier)
-      name: (identifier))
+      (attribute
+        name: (identifier))
+      (attribute
+        name: (identifier)))
     (def
       name: (identifier)
-      body: (num_lit))))
+      body: (number))))
 
 ==============
 Scoped attribute
@@ -203,10 +206,11 @@ Scoped attribute
 (module
   (declaration
     (attributes
-      name: (identifier))
+      (attribute
+        name: (identifier)))
     (def
       name: (identifier)
-      body: (num_lit))))
+      body: (number))))
 
 ==============
 Implicit binder
@@ -220,10 +224,10 @@ def id {α : Type} (a : α) : α := a
   (declaration
     (def
       name: (identifier)
-      (binders
+      binders: (binders
         (implicit_binder
           name: (identifier)
-          type: (type_const))
+          type: (sort))
         (explicit_binder
           name: (identifier)
           type: (identifier)))
@@ -242,11 +246,11 @@ def foo [Add α] (x : α) : α := x
   (declaration
     (def
       name: (identifier)
-      (binders
+      binders: (binders
         (instance_binder
-          type: (app
-            fn: (identifier)
-            arg: (identifier)))
+          type: (application
+            function: (identifier)
+            argument: (identifier)))
         (explicit_binder
           name: (identifier)
           type: (identifier)))
@@ -265,11 +269,11 @@ def succ n := n + 1
   (declaration
     (def
       name: (identifier)
-      (binders
+      binders: (binders
         (identifier))
-      body: (binary_op
-        lhs: (identifier)
-        rhs: (num_lit)))))
+      body: (binary_operation
+        left: (identifier)
+        right: (number)))))
 
 ==============
 Namespace
@@ -287,7 +291,7 @@ end Foo
   (declaration
     (def
       name: (identifier)
-      body: (num_lit)))
+      body: (number)))
   (end
     name: (identifier)))
 
@@ -405,11 +409,299 @@ Interactive commands
 ---
 
 (module
-  (check
-    term: (identifier))
-  (eval
-    term: (identifier))
-  (print
-    term: (identifier))
-  (reduce
-    term: (identifier)))
+  (hash_command
+    name: (identifier)
+    argument: (identifier))
+  (hash_command
+    name: (identifier)
+    argument: (identifier))
+  (hash_command
+    name: (identifier)
+    argument: (identifier))
+  (hash_command
+    name: (identifier)
+    argument: (identifier)))
+
+====================
+Class abbreviation
+====================
+
+class abbrev A (α : Type) := B α, C α
+
+---
+
+(module
+  (declaration
+    (class_abbreviation
+      name: (identifier)
+      binders: (binders
+        (explicit_binder
+          name: (identifier)
+          type: (sort)))
+      class: (application
+        function: (identifier)
+        argument: (identifier))
+      class: (application
+        function: (identifier)
+        argument: (identifier)))))
+
+====================
+Structure fields in brackets
+====================
+
+structure A where
+  (x : B) (y : C)
+  [z : D]
+  w := 1
+
+---
+
+(module
+  (declaration
+    (structure
+      name: (identifier)
+      (field
+        name: (identifier)
+        type: (identifier))
+      (field
+        name: (identifier)
+        type: (identifier))
+      (field
+        name: (identifier)
+        type: (identifier))
+      (field
+        name: (identifier)
+        default: (number)))))
+
+====================
+Constructor of a structure
+====================
+
+structure A extends B, C where
+  private mk ::
+  x : D := by simp
+deriving E, F
+
+---
+
+(module
+  (declaration
+    (structure
+      name: (identifier)
+      extends: (identifier)
+      extends: (identifier)
+      (constructor
+        (modifiers)
+        name: (identifier))
+      (field
+        name: (identifier)
+        type: (identifier)
+        default: (by
+          (tactic
+            name: (identifier))))
+      deriving: (identifier)
+      deriving: (identifier))))
+
+====================
+Fields of an instance with alternatives
+====================
+
+instance : A B where
+  f
+    | 0 => a
+    | n + 1 => b
+  g x := c
+
+---
+
+(module
+  (declaration
+    (instance
+      type: (application
+        function: (identifier)
+        argument: (identifier))
+      (where_fields
+        (field_assignment
+          name: (identifier)
+          (alternative
+            pattern: (number)
+            body: (identifier))
+          (alternative
+            pattern: (binary_operation
+              left: (identifier)
+              right: (number))
+            body: (identifier)))
+        (field_assignment
+          name: (identifier)
+          binders: (binders
+            (identifier))
+          value: (identifier))))))
+
+====================
+Where declarations with finally
+====================
+
+def f := g where
+  g := h
+  finally simp
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (identifier)
+      (where_declarations
+        (local_definition
+          name: (identifier)
+          body: (identifier))
+        (tactic
+          name: (identifier))))))
+
+====================
+Termination measure
+====================
+
+theorem f (n : Nat) : p := g
+termination_by structural x => x
+decreasing_by simp
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      binders: (binders
+        (explicit_binder
+          name: (identifier)
+          type: (identifier)))
+      type: (identifier)
+      body: (identifier)
+      (termination_by
+        binders: (identifier)
+        measure: (identifier))
+      (decreasing_by
+        body: (tactic
+          name: (identifier))))))
+
+====================
+Partial fixpoint
+====================
+
+def f := g
+partial_fixpoint monotonicity h
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (identifier)
+      (fixpoint
+        (identifier)))))
+
+====================
+Simproc
+====================
+
+simproc ↓[simp] a (x + 1) := fun e => b
+
+---
+
+(module
+  (declaration
+    (simproc
+      (identifier)
+      name: (identifier)
+      pattern: (binary_operation
+        left: (identifier)
+        right: (number))
+      body: (fun
+        binders: (binders
+          (identifier))
+        body: (identifier)))))
+
+====================
+Computed fields
+====================
+
+inductive A where
+  | a (x : B)
+  | b
+with
+  @[computed_field] c : A → D
+    | .a x => d
+
+---
+
+(module
+  (declaration
+    (inductive
+      name: (identifier)
+      (constructor
+        name: (identifier)
+        binders: (binders
+          (explicit_binder
+            name: (identifier)
+            type: (identifier))))
+      (constructor
+        name: (identifier))
+      (computed_fields
+        (field
+          (attributes
+            (attribute
+              name: (identifier)))
+          name: (identifier)
+          type: (binary_operation
+            left: (identifier)
+            right: (identifier))
+          (alternative
+            pattern: (application
+              function: (dot_identifier
+                name: (identifier))
+              argument: (identifier))
+            body: (identifier)))))))
+
+====================
+Custom command
+====================
+
+initialize_simps_projections A (toB → c, -d)
+
+---
+
+(module
+  (declaration
+    (custom_command
+      name: (identifier)
+      argument: (identifier)
+      argument: (tuple
+        (binary_operation
+          left: (identifier)
+          right: (identifier))
+        (unary_operation
+          operand: (identifier))))))
+
+====================
+Command with a do block
+====================
+
+run_cmd
+  let x ← a
+  b x
+
+---
+
+(module
+  (declaration
+    (custom_command
+      name: (identifier)
+      body: (let
+        name: (identifier)
+        value: (identifier))
+      body: (application
+        function: (identifier)
+        argument: (identifier)))))
