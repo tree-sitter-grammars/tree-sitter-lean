@@ -1,0 +1,414 @@
+====================
+Unclosed bracket in a proof
+====================
+
+theorem a : p := by
+  rw [foo
+
+theorem b : q := by
+  simp
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (tactic
+          name: (identifier))
+        (ERROR
+          (identifier)))))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (tactic
+          name: (identifier))))))
+
+====================
+Unclosed binder
+====================
+
+theorem a (x : A) (y : B
+
+theorem b : q := rfl
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      binders: (binders
+        (explicit_binder
+          name: (identifier)
+          type: (identifier))
+        (explicit_binder
+          name: (identifier)
+          type: (identifier)
+          (MISSING ")")))))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
+
+====================
+Unclosed binder after a longer signature
+====================
+
+lemma a (i : A) (j : B) (h : S.in
+
+lemma b : q := rfl
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      binders: (binders
+        (explicit_binder
+          name: (identifier)
+          type: (identifier))
+        (explicit_binder
+          name: (identifier)
+          type: (identifier))
+        (explicit_binder
+          name: (identifier)
+          type: (identifier)
+          (MISSING ")")))))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
+
+====================
+Missing body
+====================
+
+theorem a : p :=
+
+theorem b : q := rfl
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
+
+====================
+Empty tactic block
+====================
+
+theorem a : p := by
+
+theorem b : q := rfl
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by)))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
+
+====================
+Unfinished do block
+====================
+
+def a := do
+  let x ←
+
+def b := 1
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (ERROR
+          name: (identifier)))))
+  (declaration
+    (def
+      name: (identifier)
+      body: (number))))
+
+====================
+Unclosed bracket in nested blocks
+====================
+
+theorem a : p := by
+  constructor
+  · intro x
+    · cases x
+      · simp [foo
+
+@[simp]
+theorem b : q := rfl
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (tactic
+          name: (identifier))
+        (tactic_block
+          (tactic
+            name: (identifier)
+            argument: (identifier))
+          (tactic_block
+            (tactic
+              name: (identifier)
+              argument: (identifier))
+            (tactic_block
+              (tactic
+                name: (identifier))
+              (ERROR
+                (identifier))))))))
+  (declaration
+    (attributes
+      (attribute
+        name: (identifier)))
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
+
+====================
+Unclosed attribute list
+====================
+
+@[simp
+theorem a : q := rfl
+
+theorem b : q := rfl
+
+---
+
+(module
+  (ERROR
+    (attribute
+      name: (identifier)))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier)))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
+
+====================
+Command keywords in other columns
+====================
+
+def a := f
+  open_ end' theorem.x
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (identifier)))
+  (declaration
+    (custom_command
+      name: (identifier)
+      argument: (identifier)
+      argument: (identifier))))
+
+====================
+Empty blocks in a block
+====================
+
+theorem a : p := by
+  constructor
+  · have : q := by
+  · simp
+
+def b := do
+  for x in xs do
+
+def c := do
+  try
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (tactic
+          name: (identifier))
+        (tactic_block
+          (have
+            type: (identifier)
+            value: (by)))
+        (tactic_block
+          (tactic
+            name: (identifier))))))
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (for
+          (for_range
+            pattern: (identifier)
+            range: (identifier))))))
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (try)))))
+
+====================
+Unfinished code at the end of the file
+====================
+
+theorem a : p := by
+  cases x with
+  | zero => rw [foo,
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (tactic
+          name: (identifier)
+          argument: (identifier)
+          (with_clause
+            (alternative
+              pattern: (identifier)
+              body: (tactic
+                name: (identifier)
+                argument: (list
+                  (identifier)
+                  (MISSING "]"))))))))))
+
+====================
+Unclosed list with several entries
+====================
+
+theorem a : p := by
+  simp [foo, bar x, baz
+
+theorem b : q := rfl
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (tactic
+          name: (identifier)
+          argument: (list
+            (identifier)
+            (application
+              function: (identifier)
+              argument: (identifier))
+            (identifier)
+            (MISSING "]"))))))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
+
+====================
+Unclosed brackets before a doc comment
+====================
+
+theorem a : p := foo (a b
+
+/-- doc -/
+theorem b : q := rfl
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (application
+        function: (identifier)
+        argument: (parenthesized
+          (application
+            function: (identifier)
+            argument: (identifier))
+          (MISSING ")")))))
+  (doc_comment)
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
+
+====================
+Wrong closing bracket
+====================
+
+theorem a : p := by
+  exact foo (a [b)
+
+theorem b : q := rfl
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (tactic
+          name: (identifier)
+          argument: (application
+            function: (identifier)
+            argument: (parenthesized
+              (application
+                function: (identifier)
+                argument: (list
+                  (identifier)
+                  (MISSING "]")))))))))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))

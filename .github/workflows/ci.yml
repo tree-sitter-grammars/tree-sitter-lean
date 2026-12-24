@@ -38,6 +38,17 @@ jobs:
         with:
           # Until the faster `tree-sitter generate` is in a release.
           tree-sitter-ref: nightly
+      # See "Follow sets" in grammar.js.
+      - name: Check the number of parse states
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          count=$(awk '/#define STATE_COUNT/ { print $3 }' src/parser.c)
+          echo "$count states"
+          test "$count" -le 5000
+      # The release has a Wasm build, for which the scanner can only use some of the C library.
+      - name: Check the Wasm build
+        if: matrix.os == 'ubuntu-latest'
+        run: tree-sitter build --wasm
       - name: Run parser and binding tests
         uses: tree-sitter/parser-test-action@92e35c06b51ea26c80ffbd3cc8d9286d9110df17 # v3
         with:
@@ -46,3 +57,25 @@ jobs:
           test-rust: true
           test-node: true
           test-python: true
+
+  query:
+    name: Validate the queries
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read  # Check out the repository.
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up tree-sitter
+        uses: tree-sitter/setup-action/cli@faab9a23fa6195da0f1cf868219cc1e89f238d3d # v2
+        with:
+          tree-sitter-ref: nightly
+      - name: Build the parser
+        run: tree-sitter build
+      - name: Set up ts_query_ls
+        run: curl -fL https://github.com/ribru17/ts_query_ls/releases/latest/download/ts_query_ls-x86_64-unknown-linux-gnu.tar.gz | tar -xz
+      - name: Check the queries
+        run: ./ts_query_ls check -f queries/

@@ -1,0 +1,368 @@
+====================
+Calc steps
+====================
+
+theorem a : x = z := calc
+  x = y := foo
+  _ = z := by simp
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (binary_operation
+        left: (identifier)
+        right: (identifier))
+      body: (calc
+        (calc_step
+          relation: (binary_operation
+            left: (identifier)
+            right: (identifier))
+          proof: (identifier))
+        (calc_step
+          relation: (binary_operation
+            left: (hole)
+            right: (identifier))
+          proof: (by
+            (tactic
+              name: (identifier))))))))
+
+====================
+Anonymous have
+====================
+
+example : p := by
+  have : q := foo
+  exact this
+
+---
+
+(module
+  (declaration
+    (example
+      type: (identifier)
+      body: (by
+        (have
+          type: (identifier)
+          value: (identifier))
+        (tactic
+          name: (identifier)
+          argument: (identifier))))))
+
+====================
+Let with an alternative
+====================
+
+def a := do
+  let some x := y | return
+  f x
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (let
+          pattern: (application
+            function: (identifier)
+            argument: (identifier))
+          value: (identifier)
+          else: (else_alternative
+            body: (return)))
+        (application
+          function: (identifier)
+          argument: (identifier))))))
+
+====================
+If without else
+====================
+
+def a := do
+  if c then
+    f
+  g
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (if
+          condition: (identifier)
+          then: (identifier))
+        (identifier)))))
+
+====================
+Rcases patterns
+====================
+
+example : p := by
+  rcases h with ⟨x, rfl | y⟩ | z
+  simp
+
+---
+
+(module
+  (declaration
+    (example
+      type: (identifier)
+      body: (by
+        (tactic
+          name: (identifier)
+          argument: (identifier)
+          (with_clause
+            (or_pattern
+              (tuple_pattern
+                (identifier)
+                (or_pattern
+                  (identifier)
+                  (identifier)))
+              (identifier))))
+        (tactic
+          name: (identifier))))))
+
+====================
+Focused blocks
+====================
+
+example : p := by
+  constructor
+  · simp
+    rfl
+  · exact h
+
+---
+
+(module
+  (declaration
+    (example
+      type: (identifier)
+      body: (by
+        (tactic
+          name: (identifier))
+        (tactic_block
+          (tactic
+            name: (identifier))
+          (tactic
+            name: (identifier)))
+        (tactic_block
+          (tactic
+            name: (identifier)
+            argument: (identifier)))))))
+
+====================
+Try, catch and finally
+====================
+
+def a := do
+  try
+    f
+  catch e =>
+    g e
+  finally
+    h
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (try
+          body: (identifier)
+          (catch
+            name: (identifier)
+            body: (application
+              function: (identifier)
+              argument: (identifier)))
+          (finally
+            body: (identifier)))))))
+
+====================
+Termination hint
+====================
+
+def a (n : Nat) : Nat := a (n - 1)
+termination_by n
+decreasing_by simp
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      binders: (binders
+        (explicit_binder
+          name: (identifier)
+          type: (identifier)))
+      type: (identifier)
+      body: (application
+        function: (identifier)
+        argument: (parenthesized
+          (binary_operation
+            left: (identifier)
+            right: (number))))
+      (termination_by
+        measure: (identifier))
+      (decreasing_by
+        body: (tactic
+          name: (identifier))))))
+
+====================
+Set as a binding and as a function
+====================
+
+example : p := by
+  set x := f y with h
+  simp
+
+def a : M Unit := do
+  set s
+  g
+
+---
+
+(module
+  (declaration
+    (example
+      type: (identifier)
+      body: (by
+        (let
+          name: (identifier)
+          value: (application
+            function: (identifier)
+            argument: (identifier))
+          proof: (identifier))
+        (tactic
+          name: (identifier)))))
+  (declaration
+    (def
+      name: (identifier)
+      type: (application
+        function: (identifier)
+        argument: (identifier))
+      body: (do
+        (application
+          function: (identifier)
+          argument: (identifier))
+        (identifier)))))
+
+====================
+Boolean operators are left-associative
+====================
+
+#check a && b && c || d || e
+
+---
+
+(module
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (binary_operation
+        left: (binary_operation
+          left: (binary_operation
+            left: (identifier)
+            right: (identifier))
+          right: (identifier))
+        right: (identifier))
+      right: (identifier))))
+
+====================
+For loop with several ranges
+====================
+
+def f := do
+  for h : x in xs, y in [0:n] do
+    unless a do continue
+    break
+  return b
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (for
+          (for_range
+            name: (identifier)
+            pattern: (identifier)
+            range: (identifier))
+          (for_range
+            pattern: (identifier)
+            range: (range
+              start: (number)
+              stop: (identifier)))
+          body: (unless
+            condition: (identifier)
+            body: (continue))
+          body: (break))
+        (return
+          value: (identifier))))))
+
+====================
+If let with else if
+====================
+
+def f := do
+  if let some x := a then
+    b
+  else if h : c then
+    d
+  else
+    e
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (if
+          pattern: (application
+            function: (identifier)
+            argument: (identifier))
+          condition: (identifier)
+          then: (identifier)
+          else: (if
+            name: (identifier)
+            condition: (identifier)
+            then: (identifier)
+            else: (identifier)))))))
+
+====================
+While and repeat
+====================
+
+def f := do
+  while x < y do
+    a
+  repeat
+    b
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (while
+          condition: (binary_operation
+            left: (identifier)
+            operator: (operator)
+            right: (identifier))
+          body: (identifier))
+        (repeat
+          body: (identifier))))))

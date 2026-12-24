@@ -1,58 +1,85 @@
-; Scope-aware queries for tree-sitter-lean.
-
-; ---------- scopes -------------------------------------------------------
-
+; Scopes
 [
+  (module)
   (def)
   (theorem)
   (example)
-  (abbrev)
   (instance)
   (axiom)
   (opaque)
-  (constant)
   (structure)
   (inductive)
+  (local_definition)
   (fun)
-  (let)
-  (have)
   (forall)
   (exists)
-  (match)
-  (match_alt)
+  (alternative)
   (by)
-  (do_block)
-  (namespace)
-  (section)
+  (do)
+  (tactic_block)
 ] @local.scope
 
-; ---------- definitions --------------------------------------------------
+; Definitions
+([
+  (def
+    name: (identifier) @local.definition.function)
+  (theorem
+    name: (identifier) @local.definition.function)
+  (opaque
+    name: (identifier) @local.definition.function)
+  (axiom
+    name: (identifier) @local.definition.function)
+  (instance
+    name: (identifier) @local.definition.function)
+  (local_definition
+    name: (identifier) @local.definition.function)
+]
+  (#set! definition.function.scope "parent"))
 
-(def       name: (identifier) @local.definition.function)
-(theorem   name: (identifier) @local.definition.function)
-(abbrev    name: (identifier) @local.definition.function)
-(opaque    name: (identifier) @local.definition.function)
-(constant  name: (identifier) @local.definition.function)
-(axiom     name: (identifier) @local.definition.function)
-(instance  name: (identifier) @local.definition.function)
-(structure name: (identifier) @local.definition.type)
-(inductive name: (identifier) @local.definition.type)
+([
+  (structure
+    name: (identifier) @local.definition.type)
+  (inductive
+    name: (identifier) @local.definition.type)
+]
+  (#set! definition.type.scope "parent"))
 
-(field     name: (identifier) @local.definition.field)
-(ctor      name: (identifier) @local.definition.constructor)
-(ctor_alt  name: (identifier) @local.definition.constructor)
+(constructor
+  name: (identifier) @local.definition.function)
 
-(namespace name: (identifier) @local.definition.namespace)
+(field
+  name: (identifier) @local.definition.field)
 
-(let     name: (identifier) @local.definition.var)
-(have    name: (identifier) @local.definition.var)
-(named_hole (identifier) @local.definition.var)
+(namespace
+  name: (identifier) @local.definition.namespace)
 
-(explicit_binder        name: (identifier) @local.definition.parameter)
-(implicit_binder        name: (identifier) @local.definition.parameter)
-(strict_implicit_binder name: (identifier) @local.definition.parameter)
-(instance_binder        name: (identifier) @local.definition.parameter)
+(import
+  name: (identifier) @local.definition.import)
 
-; ---------- references ---------------------------------------------------
+(let
+  name: (identifier) @local.definition.var)
 
+(have
+  name: (identifier) @local.definition.var)
+
+[
+  (binders
+    (identifier) @local.definition.parameter)
+  (explicit_binder
+    name: (identifier) @local.definition.parameter)
+  (implicit_binder
+    name: (identifier) @local.definition.parameter)
+  (strict_implicit_binder
+    name: (identifier) @local.definition.parameter)
+  (instance_binder
+    name: (identifier) @local.definition.parameter)
+  (binders
+    (anonymous_constructor
+      (identifier) @local.definition.parameter))
+  (binders
+    (tuple
+      (identifier) @local.definition.parameter))
+]
+
+; References
 (identifier) @local.reference

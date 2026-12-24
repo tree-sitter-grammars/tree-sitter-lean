@@ -7,12 +7,13 @@ Dollar application operator
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (app
-        fn: (identifier)
-        arg: (identifier)))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      right: (application
+        function: (identifier)
+        argument: (identifier)))))
 
 ==============
 Cdot anonymous fn placeholder
@@ -23,15 +24,15 @@ Cdot anonymous fn placeholder
 ---
 
 (module
-  (check
-    term: (app
-      fn: (app
-        fn: (identifier)
-        arg: (paren
-          (proj
-            term: (cdot)
-            field: (identifier))))
-      arg: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (application
+      function: (identifier)
+      argument: (parenthesized
+        (projection
+          term: (cdot)
+          field: (identifier)))
+      argument: (identifier))))
 
 ==============
 Dot ident
@@ -42,8 +43,9 @@ Dot ident
 ---
 
 (module
-  (check
-    term: (dot_ident
+  (hash_command
+    name: (identifier)
+    argument: (dot_identifier
       name: (identifier))))
 
 ==============
@@ -55,14 +57,17 @@ Rest pattern
 ---
 
 (module
-  (check
-    term: (match
-      scrutinee: (identifier)
-      (match_alt
-        pattern: (app
-          fn: (dot_ident name: (identifier))
-          arg: (rest_pat))
-        body: (num_lit)))))
+  (hash_command
+    name: (identifier)
+    argument: (match
+      (discriminant
+        term: (identifier))
+      (alternative
+        pattern: (application
+          function: (dot_identifier
+            name: (identifier))
+          argument: (ellipsis))
+        body: (number)))))
 
 ==============
 If with named hypothesis
@@ -73,12 +78,13 @@ If with named hypothesis
 ---
 
 (module
-  (check
-    term: (if_then_else
-      hyp: (identifier)
-      cond: (binary_op
-        lhs: (identifier)
-        rhs: (identifier))
+  (hash_command
+    name: (identifier)
+    argument: (if
+      name: (identifier)
+      condition: (binary_operation
+        left: (identifier)
+        right: (identifier))
       then: (identifier)
       else: (identifier))))
 
@@ -91,10 +97,12 @@ Let rec
 ---
 
 (module
-  (check
-    term: (let
-      name: (identifier)
-      value: (num_lit)
+  (hash_command
+    name: (identifier)
+    argument: (let
+      (local_definition
+        name: (identifier)
+        body: (number))
       body: (identifier))))
 
 ==============
@@ -106,26 +114,30 @@ Let mut
 ---
 
 (module
-  (check
-    term: (let
+  (hash_command
+    name: (identifier)
+    argument: (let
       name: (identifier)
-      value: (num_lit)
+      value: (number)
       body: (identifier))))
 
 ==============
 Let monadic bind
 ==============
 
-#check let x ← read; x
+def a := do let x ← read; x
 
 ---
 
 (module
-  (check
-    term: (let
+  (declaration
+    (def
       name: (identifier)
-      value: (identifier)
-      body: (identifier))))
+      body: (do
+        (let
+          name: (identifier)
+          value: (identifier))
+        (identifier)))))
 
 ==============
 Unary monadic extract
@@ -136,10 +148,11 @@ Unary monadic extract
 ---
 
 (module
-  (check
-    term: (paren
-      (unary_op
-        rhs: (identifier)))))
+  (hash_command
+    name: (identifier)
+    argument: (parenthesized
+      (unary_operation
+        operand: (identifier)))))
 
 ==============
 App with fun arg
@@ -150,17 +163,18 @@ App with fun arg
 ---
 
 (module
-  (check
-    term: (app
-      fn: (app
-        fn: (identifier)
-        arg: (paren
-          (fun
-            (binders (identifier))
-            body: (binary_op
-              lhs: (identifier)
-              rhs: (num_lit)))))
-      arg: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (application
+      function: (identifier)
+      argument: (parenthesized
+        (fun
+          binders: (binders
+            (identifier))
+          body: (binary_operation
+            left: (identifier)
+            right: (number))))
+      argument: (identifier))))
 
 ==============
 App with bare fun arg
@@ -171,14 +185,16 @@ App with bare fun arg
 ---
 
 (module
-  (check
-    term: (app
-      fn: (identifier)
-      arg: (fun
-        (binders (identifier))
-        body: (binary_op
-          lhs: (identifier)
-          rhs: (num_lit))))))
+  (hash_command
+    name: (identifier)
+    argument: (application
+      function: (identifier)
+      argument: (fun
+        binders: (binders
+          (identifier))
+        body: (binary_operation
+          left: (identifier)
+          right: (number))))))
 
 ==============
 App with do arg
@@ -189,13 +205,13 @@ App with do arg
 ---
 
 (module
-  (check
-    term: (app
-      fn: (identifier)
-      arg: (do_block
-        inline: (app
-          fn: (identifier)
-          arg: (num_lit))))))
+  (hash_command
+    name: (identifier)
+    argument: (application
+      function: (identifier)
+      argument: (do
+        (return
+          value: (number))))))
 
 ==============
 Anonymous structure literal
@@ -206,14 +222,15 @@ Anonymous structure literal
 ---
 
 (module
-  (check
-    term: (struct_lit
-      (struct_field
+  (hash_command
+    name: (identifier)
+    argument: (structure_instance
+      (field_assignment
         name: (identifier)
-        value: (num_lit))
-      (struct_field
+        value: (number))
+      (field_assignment
         name: (identifier)
-        value: (num_lit)))))
+        value: (number)))))
 
 ==============
 Empty structure literal
@@ -224,8 +241,9 @@ Empty structure literal
 ---
 
 (module
-  (check
-    term: (struct_lit)))
+  (hash_command
+    name: (identifier)
+    argument: (set)))
 
 ==============
 Structure update
@@ -236,12 +254,13 @@ Structure update
 ---
 
 (module
-  (check
-    term: (struct_lit
+  (hash_command
+    name: (identifier)
+    argument: (structure_instance
       source: (identifier)
-      (struct_field
+      (field_assignment
         name: (identifier)
-        value: (num_lit)))))
+        value: (number)))))
 
 ==============
 Array literal
@@ -252,11 +271,12 @@ Array literal
 ---
 
 (module
-  (check
-    term: (array_lit
-      (num_lit)
-      (num_lit)
-      (num_lit))))
+  (hash_command
+    name: (identifier)
+    argument: (array
+      (number)
+      (number)
+      (number))))
 
 ==============
 Double-backtick name literal
@@ -267,9 +287,10 @@ Double-backtick name literal
 ---
 
 (module
-  (check
-    term: (name_lit
-      name: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (name_literal
+      (identifier))))
 
 ==============
 Precedence-annotated identifier
@@ -280,10 +301,11 @@ Precedence-annotated identifier
 ---
 
 (module
-  (check
-    term: (prec_annotated
+  (hash_command
+    name: (identifier)
+    argument: (keyword_application
       name: (identifier)
-      prec: (identifier))))
+      precedence: (identifier))))
 
 ==============
 Numeric precedence
@@ -294,10 +316,11 @@ Numeric precedence
 ---
 
 (module
-  (check
-    term: (prec_annotated
+  (hash_command
+    name: (identifier)
+    argument: (keyword_application
       name: (identifier)
-      prec: (num_lit))))
+      precedence: (number))))
 
 ==============
 Match-style def
@@ -313,17 +336,17 @@ def f : Nat → Nat
   (declaration
     (def
       name: (identifier)
-      type: (binary_op
-        lhs: (identifier)
-        rhs: (identifier))
-      (match_alt
-        pattern: (num_lit)
-        body: (num_lit))
-      (match_alt
+      type: (binary_operation
+        left: (identifier)
+        right: (identifier))
+      (alternative
+        pattern: (number)
+        body: (number))
+      (alternative
         pattern: (identifier)
-        body: (binary_op
-          lhs: (identifier)
-          rhs: (num_lit))))))
+        body: (binary_operation
+          left: (identifier)
+          right: (number))))))
 
 ==============
 Where-struct def body (single field)
@@ -339,8 +362,8 @@ def andthen : Parser where
     (def
       name: (identifier)
       type: (identifier)
-      (where_struct
-        (struct_field
+      (where_fields
+        (field_assignment
           name: (identifier)
           value: (identifier))))))
 
@@ -355,12 +378,12 @@ def x := 1
 ---
 
 (module
-  (public_section
-    (public))
+  (section
+    (modifiers))
   (declaration
     (def
       name: (identifier)
-      body: (num_lit))))
+      body: (number))))
 
 ==============
 Set option
@@ -373,7 +396,7 @@ set_option pp.all true
 (module
   (set_option
     name: (identifier)
-    value: (true_const)))
+    value: (identifier)))
 
 ==============
 Initialize
@@ -384,10 +407,11 @@ builtin_initialize foo : Bar ← someValue
 ---
 
 (module
-  (initialize
-    name: (identifier)
-    type: (identifier)
-    (identifier)))
+  (declaration
+    (initialize
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
 
 ==============
 Attribute command
@@ -398,9 +422,11 @@ attribute [simp, inline] foo bar
 ---
 
 (module
-  (attribute_cmd
-    name: (identifier)
-    name: (identifier)
+  (attribute_command
+    (attribute
+      name: (identifier))
+    (attribute
+      name: (identifier))
     target: (identifier)
     target: (identifier)))
 
@@ -415,12 +441,14 @@ Attribute with args
 (module
   (declaration
     (attributes
-      name: (identifier)
-      arg: (identifier)
-      name: (identifier))
+      (attribute
+        name: (identifier)
+        argument: (identifier))
+      (attribute
+        name: (identifier)))
     (def
       name: (identifier)
-      body: (num_lit))))
+      body: (number))))
 
 ==============
 Block assignment in do
@@ -436,13 +464,13 @@ def main := do
   (declaration
     (def
       name: (identifier)
-      body: (do_block
-        stmt: (let
+      body: (do
+        (let
           name: (identifier)
-          value: (num_lit))
-        stmt: (block_assign
-          name: (identifier)
-          value: (num_lit))))))
+          value: (number))
+        (assignment
+          target: (identifier)
+          value: (number))))))
 
 ==============
 Multi-line string
@@ -455,8 +483,9 @@ third line"
 ---
 
 (module
-  (check
-    term: (str_lit)))
+  (hash_command
+    name: (identifier)
+    argument: (string)))
 
 ==============
 Less-than-and operator
@@ -467,10 +496,12 @@ Less-than-and operator
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Boolean equality
@@ -481,10 +512,12 @@ Boolean equality
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Times product
@@ -495,10 +528,11 @@ Times product
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      right: (identifier))))
 
 ==============
 Subscripted identifier with prime
@@ -509,8 +543,9 @@ Subscripted identifier with prime
 ---
 
 (module
-  (check
-    term: (identifier)))
+  (hash_command
+    name: (identifier)
+    argument: (identifier)))
 
 ==============
 Raw string with multiple hash delimiters
@@ -521,8 +556,9 @@ Raw string with multiple hash delimiters
 ---
 
 (module
-  (check
-    term: (raw_string)))
+  (hash_command
+    name: (identifier)
+    argument: (raw_string)))
 
 ==============
 Type universe with list
@@ -533,11 +569,12 @@ Type universe with list
 ---
 
 (module
-  (check
-    term: (universe_app
-      term: (type_const)
-      level: (identifier)
-      level: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (universe_instantiation
+      term: (sort)
+      universe: (identifier)
+      universe: (identifier))))
 
 ==============
 Named arg in paren
@@ -548,12 +585,13 @@ Named arg in paren
 ---
 
 (module
-  (check
-    term: (app
-      fn: (identifier)
-      arg: (paren
-        arg_name: (identifier)
-        arg_value: (num_lit)))))
+  (hash_command
+    name: (identifier)
+    argument: (application
+      function: (identifier)
+      argument: (named_argument
+        name: (identifier)
+        value: (number)))))
 
 ==============
 Destructured tuple binder
@@ -564,15 +602,16 @@ Destructured tuple binder
 ---
 
 (module
-  (check
-    term: (fun
-      (binders
-        (tuple_binder
+  (hash_command
+    name: (identifier)
+    argument: (fun
+      binders: (binders
+        (tuple
           (identifier)
           (identifier)))
-      body: (binary_op
-        lhs: (identifier)
-        rhs: (identifier)))))
+      body: (binary_operation
+        left: (identifier)
+        right: (identifier)))))
 
 ==============
 Lowercase true/false
@@ -584,8 +623,12 @@ Lowercase true/false
 ---
 
 (module
-  (check term: (true_const))
-  (check term: (false_const)))
+  (hash_command
+    name: (identifier)
+    argument: (identifier))
+  (hash_command
+    name: (identifier)
+    argument: (identifier)))
 
 ==============
 Syntax quotation
@@ -596,11 +639,12 @@ Syntax quotation
 ---
 
 (module
-  (check
-    term: (quotation
-      (binary_op
-        lhs: (identifier)
-        rhs: (num_lit)))))
+  (hash_command
+    name: (identifier)
+    argument: (quotation
+      (binary_operation
+        left: (identifier)
+        right: (number)))))
 
 ==============
 Syntax quotation with category
@@ -611,12 +655,13 @@ Syntax quotation with category
 ---
 
 (module
-  (check
-    term: (quotation
+  (hash_command
+    name: (identifier)
+    argument: (quotation
       category: (identifier)
-      (app
-        fn: (identifier)
-        arg: (num_lit)))))
+      (tactic
+        name: (identifier)
+        argument: (number)))))
 
 ==============
 Match-style fun
@@ -627,16 +672,17 @@ Match-style fun
 ---
 
 (module
-  (check
-    term: (fun
-      (match_alt
-        pattern: (num_lit)
-        body: (num_lit))
-      (match_alt
+  (hash_command
+    name: (identifier)
+    argument: (fun
+      (alternative
+        pattern: (number)
+        body: (number))
+      (alternative
         pattern: (identifier)
-        body: (binary_op
-          lhs: (identifier)
-          rhs: (num_lit))))))
+        body: (binary_operation
+          left: (identifier)
+          right: (number))))))
 
 ==============
 Public section with attribute
@@ -647,10 +693,11 @@ Public section with attribute
 ---
 
 (module
-  (public_section
+  (section
     (attributes
-      name: (identifier))
-    (public)))
+      (attribute
+        name: (identifier)))
+    (modifiers)))
 
 ==============
 Vsub operator
@@ -661,10 +708,12 @@ Vsub operator
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Substitution operator
@@ -675,10 +724,12 @@ Substitution operator
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Noncomputable section
@@ -690,7 +741,7 @@ noncomputable section
 
 (module
   (section
-    (decl_modifiers)))
+    (modifiers)))
 
 ==============
 Lemma alias for theorem
@@ -704,7 +755,7 @@ lemma foo (h : P) : Q := proof
   (declaration
     (theorem
       name: (identifier)
-      (binders
+      binders: (binders
         (explicit_binder
           name: (identifier)
           type: (identifier)))
@@ -720,13 +771,15 @@ Set builder
 ---
 
 (module
-  (check
-    term: (set_builder
+  (hash_command
+    name: (identifier)
+    argument: (set_builder
       binder: (identifier)
       type: (identifier)
-      pred: (binary_op
-        lhs: (identifier)
-        rhs: (num_lit)))))
+      predicate: (binary_operation
+        left: (identifier)
+        operator: (operator)
+        right: (number)))))
 
 ==============
 Subtype
@@ -737,13 +790,15 @@ Subtype
 ---
 
 (module
-  (check
-    term: (subtype_lit
+  (hash_command
+    name: (identifier)
+    argument: (subtype
       binder: (identifier)
       type: (identifier)
-      pred: (binary_op
-        lhs: (identifier)
-        rhs: (num_lit)))))
+      predicate: (binary_operation
+        left: (identifier)
+        operator: (operator)
+        right: (number)))))
 
 ==============
 Check failure command
@@ -754,8 +809,9 @@ Check failure command
 ---
 
 (module
-  (check
-    term: (identifier)))
+  (hash_command
+    name: (identifier)
+    argument: (identifier)))
 
 ==============
 Deriving instance command
@@ -766,7 +822,7 @@ deriving instance DecidableEq, Repr for Foo
 ---
 
 (module
-  (deriving_cmd
+  (deriving_command
     class: (identifier)
     class: (identifier)
     target: (identifier)))
@@ -782,12 +838,13 @@ Public def (visibility modifier)
 (module
   (declaration
     (attributes
-      name: (identifier))
-    (public)
+      (attribute
+        name: (identifier)))
+    (modifiers)
     (def
       name: (identifier)
       type: (identifier)
-      body: (num_lit))))
+      body: (number))))
 
 ==============
 Meta public def
@@ -799,11 +856,10 @@ meta public def bar := 1
 
 (module
   (declaration
-    (meta)
-    (public)
+    (modifiers)
     (def
       name: (identifier)
-      body: (num_lit))))
+      body: (number))))
 
 ==============
 Tuple destructuring let
@@ -814,15 +870,16 @@ Tuple destructuring let
 ---
 
 (module
-  (check
-    term: (let
-      name: (tuple_binder
+  (hash_command
+    name: (identifier)
+    argument: (let
+      pattern: (tuple
         (identifier)
         (identifier))
       value: (identifier)
-      body: (binary_op
-        lhs: (identifier)
-        rhs: (identifier)))))
+      body: (binary_operation
+        left: (identifier)
+        right: (identifier)))))
 
 ==============
 Macro postfix percent
@@ -833,8 +890,9 @@ Macro postfix percent
 ---
 
 (module
-  (check
-    term: (pct_macro
+  (hash_command
+    name: (identifier)
+    argument: (percent_macro
       name: (identifier))))
 
 ==============
@@ -846,10 +904,11 @@ Modulo with spaces is still modulo
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      right: (identifier))))
 
 ==============
 Range literal
@@ -860,8 +919,9 @@ Range literal
 ---
 
 (module
-  (check
-    term: (range_lit
+  (hash_command
+    name: (identifier)
+    argument: (range
       start: (identifier)
       stop: (identifier))))
 
@@ -874,11 +934,12 @@ Range with step
 ---
 
 (module
-  (check
-    term: (range_lit
-      start: (num_lit)
-      stop: (num_lit)
-      step: (num_lit))))
+  (hash_command
+    name: (identifier)
+    argument: (range
+      start: (number)
+      stop: (number)
+      step: (number))))
 
 ==============
 Range with only stop
@@ -889,9 +950,10 @@ Range with only stop
 ---
 
 (module
-  (check
-    term: (range_lit
-      stop: (num_lit))))
+  (hash_command
+    name: (identifier)
+    argument: (range
+      stop: (number))))
 
 ==============
 Array indexing
@@ -902,8 +964,9 @@ Array indexing
 ---
 
 (module
-  (check
-    term: (subscript
+  (hash_command
+    name: (identifier)
+    argument: (index
       term: (identifier)
       index: (identifier))))
 
@@ -916,13 +979,14 @@ Application with bracket arg
 ---
 
 (module
-  (check
-    term: (app
-      fn: (identifier)
-      arg: (list_lit
-        (num_lit)
-        (num_lit)
-        (num_lit)))))
+  (hash_command
+    name: (identifier)
+    argument: (application
+      function: (identifier)
+      argument: (list
+        (number)
+        (number)
+        (number)))))
 
 ==============
 Optional array indexing
@@ -933,8 +997,9 @@ Optional array indexing
 ---
 
 (module
-  (check
-    term: (subscript
+  (hash_command
+    name: (identifier)
+    argument: (index
       term: (identifier)
       index: (identifier))))
 
@@ -947,8 +1012,9 @@ Panicking array indexing
 ---
 
 (module
-  (check
-    term: (subscript
+  (hash_command
+    name: (identifier)
+    argument: (index
       term: (identifier)
       index: (identifier))))
 
@@ -966,8 +1032,8 @@ structure Foo where
   (declaration
     (structure
       name: (identifier)
-      (ctor
-        (decl_modifiers)
+      (constructor
+        (modifiers)
         name: (identifier))
       (field
         name: (identifier)
@@ -984,11 +1050,16 @@ assert_not_imported Mathlib.Data.Foo
 ---
 
 (module
-  (assert_cmd
-    target: (identifier))
-  (assert_cmd
-    target: (identifier))
-  (assert_cmd))
+  (declaration
+    (custom_command
+      name: (identifier)
+      argument: (identifier)))
+  (declaration
+    (custom_command
+      name: (identifier)
+      argument: (identifier)))
+  (hash_command
+    name: (identifier)))
 
 ==============
 Instance-implicit field
@@ -1020,9 +1091,10 @@ Singleton set notation
 ---
 
 (module
-  (check
-    term: (struct_lit
-      elem: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (set
+      (identifier))))
 
 ==============
 Divides operator
@@ -1033,10 +1105,12 @@ Divides operator
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Explicit args mode
@@ -1047,8 +1121,9 @@ Explicit args mode
 ---
 
 (module
-  (check
-    term: (explicit_mode
+  (hash_command
+    name: (identifier)
+    argument: (explicit
       term: (identifier))))
 
 ==============
@@ -1060,13 +1135,13 @@ Explicit args mode with application
 ---
 
 (module
-  (check
-    term: (app
-      fn: (app
-        fn: (explicit_mode
-          term: (identifier))
-        arg: (identifier))
-      arg: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (application
+      function: (explicit
+        term: (identifier))
+      argument: (identifier)
+      argument: (identifier))))
 
 ==============
 Scalar multiplication
@@ -1077,10 +1152,12 @@ Scalar multiplication
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Inline tactic semicolon chain
@@ -1095,10 +1172,11 @@ example : Nat := by exact 0; rfl
     (example
       type: (identifier)
       body: (by
-        inline: (app
-          fn: (identifier)
-          arg: (num_lit))
-        inline: (identifier)))))
+        (tactic
+          name: (identifier)
+          argument: (number))
+        (tactic
+          name: (identifier))))))
 
 ==============
 Postfix operator opposite
@@ -1109,9 +1187,11 @@ Postfix operator opposite
 ---
 
 (module
-  (check
-    term: (postfix_op
-      term: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (unary_operation
+      operand: (identifier)
+      operator: (operator))))
 
 ==============
 Postfix operator inverse
@@ -1122,9 +1202,11 @@ Postfix operator inverse
 ---
 
 (module
-  (check
-    term: (postfix_op
-      term: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (unary_operation
+      operand: (identifier)
+      operator: (operator))))
 
 ==============
 Cardinality prefix
@@ -1135,9 +1217,10 @@ Cardinality prefix
 ---
 
 (module
-  (check
-    term: (unary_op
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (unary_operation
+      operand: (identifier))))
 
 ==============
 Mathlib linear-map arrow
@@ -1148,10 +1231,12 @@ Mathlib linear-map arrow
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Tensor product operator
@@ -1162,10 +1247,12 @@ Tensor product operator
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Coercion prefix up arrow
@@ -1176,9 +1263,11 @@ Coercion prefix up arrow
 ---
 
 (module
-  (check
-    term: (unary_op
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (unary_operation
+      operator: (operator)
+      operand: (identifier))))
 
 ==============
 Sup operator
@@ -1189,10 +1278,12 @@ Sup operator
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Inf operator
@@ -1203,10 +1294,12 @@ Inf operator
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Operator section
@@ -1217,8 +1310,9 @@ Operator section
 ---
 
 (module
-  (check
-    term: (paren)))
+  (hash_command
+    name: (identifier)
+    argument: (operator_section)))
 
 ==============
 Fun with anonymous-constructor destructuring binder
@@ -1229,10 +1323,11 @@ Fun with anonymous-constructor destructuring binder
 ---
 
 (module
-  (check
-    term: (fun
-      (binders
-        (anon_ctor_binder
+  (hash_command
+    name: (identifier)
+    argument: (fun
+      binders: (binders
+        (anonymous_constructor
           (identifier)
           (identifier)))
       body: (identifier))))
@@ -1246,12 +1341,13 @@ Fun with nested anon-ctor destructuring
 ---
 
 (module
-  (check
-    term: (fun
-      (binders
-        (anon_ctor_binder
+  (hash_command
+    name: (identifier)
+    argument: (fun
+      binders: (binders
+        (anonymous_constructor
           (identifier)
-          (anon_ctor_binder
+          (anonymous_constructor
             (identifier)
             (identifier))))
       body: (identifier))))
@@ -1270,18 +1366,17 @@ instance : Foo where
   (declaration
     (instance
       type: (identifier)
-      (where_struct
-        (struct_field
+      (where_fields
+        (field_assignment
           name: (identifier)
-          (binders
+          binders: (binders
             (identifier)
             (identifier))
-          value: (app
-            fn: (app
-              fn: (identifier)
-              arg: (identifier))
-            arg: (identifier)))
-        (struct_field
+          value: (application
+            function: (identifier)
+            argument: (identifier)
+            argument: (identifier)))
+        (field_assignment
           name: (identifier)
           value: (identifier))))))
 
@@ -1300,15 +1395,16 @@ def f : F where
     (def
       name: (identifier)
       type: (identifier)
-      (where_struct
-        (struct_field
+      (where_fields
+        (field_assignment
           name: (identifier)
-          value: (binary_op
-            lhs: (app
-              fn: (identifier)
-              arg: (identifier))
-            rhs: (identifier)))
-        (struct_field
+          value: (binary_operation
+            left: (application
+              function: (identifier)
+              argument: (identifier))
+            operator: (operator)
+            right: (identifier)))
+        (field_assignment
           name: (identifier)
           value: (identifier))))))
 
@@ -1321,11 +1417,12 @@ Universe app on regular identifier
 ---
 
 (module
-  (check
-    term: (universe_app
+  (hash_command
+    name: (identifier)
+    argument: (universe_instantiation
       term: (identifier)
-      level: (identifier)
-      level: (identifier))))
+      universe: (identifier)
+      universe: (identifier))))
 
 ==============
 Attribute on section
@@ -1338,7 +1435,8 @@ Attribute on section
 (module
   (section
     (attributes
-      name: (identifier))))
+      (attribute
+        name: (identifier)))))
 
 ==============
 Big-operator binder
@@ -1349,13 +1447,15 @@ Big-operator binder
 ---
 
 (module
-  (check
-    term: (big_op_binder
-      (binders
+  (hash_command
+    name: (identifier)
+    argument: (big_operator
+      operator: (operator)
+      binders: (binders
         (identifier))
-      body: (app
-        fn: (identifier)
-        arg: (identifier)))))
+      body: (application
+        function: (identifier)
+        argument: (identifier)))))
 
 ==============
 Big-operator binder with membership constraint
@@ -1366,14 +1466,18 @@ Big-operator binder with membership constraint
 ---
 
 (module
-  (check
-    term: (big_op_binder
-      (binders
+  (hash_command
+    name: (identifier)
+    argument: (big_operator
+      operator: (operator)
+      binders: (binders
         (identifier))
-      (identifier)
-      body: (binary_op
-        lhs: (identifier)
-        rhs: (identifier)))))
+      relation: (operator)
+      bound: (identifier)
+      body: (binary_operation
+        left: (identifier)
+        operator: (operator)
+        right: (identifier)))))
 
 ==============
 Sum binder
@@ -1384,13 +1488,15 @@ Sum binder
 ---
 
 (module
-  (check
-    term: (big_op_binder
-      (binders
+  (hash_command
+    name: (identifier)
+    argument: (big_operator
+      operator: (operator)
+      binders: (binders
         (identifier))
-      body: (app
-        fn: (identifier)
-        arg: (identifier)))))
+      body: (application
+        function: (identifier)
+        argument: (identifier)))))
 
 ==============
 Field with binders (function-style)
@@ -1407,20 +1513,22 @@ class F where
       name: (identifier)
       (field
         name: (identifier)
-        (binders
+        binders: (binders
           (explicit_binder
             name: (identifier)
             type: (identifier))
           (explicit_binder
             name: (identifier)
-            type: (app
-              fn: (identifier)
-              arg: (identifier))))
-        type: (binary_op
-          lhs: (binary_op
-            lhs: (identifier)
-            rhs: (identifier))
-          rhs: (identifier))))))
+            type: (application
+              function: (identifier)
+              argument: (identifier))))
+        type: (binary_operation
+          left: (binary_operation
+            left: (identifier)
+            operator: (operator)
+            right: (identifier))
+          operator: (operator)
+          right: (identifier))))))
 
 ==============
 Anonymous subterm
@@ -1431,11 +1539,12 @@ Anonymous subterm
 ---
 
 (module
-  (check
-    term: (anon_subterm
-      (app
-        fn: (identifier)
-        arg: (identifier)))))
+  (hash_command
+    name: (identifier)
+    argument: (assumption_term
+      (application
+        function: (identifier)
+        argument: (identifier)))))
 
 ==============
 Set builder without type
@@ -1446,14 +1555,17 @@ Set builder without type
 ---
 
 (module
-  (check
-    term: (set_builder
+  (hash_command
+    name: (identifier)
+    argument: (set_builder
       binder: (identifier)
-      pred: (binary_op
-        lhs: (binary_op
-          lhs: (identifier)
-          rhs: (identifier))
-        rhs: (identifier)))))
+      predicate: (binary_operation
+        left: (binary_operation
+          left: (identifier)
+          operator: (operator)
+          right: (identifier))
+        operator: (operator)
+        right: (identifier)))))
 
 ==============
 Forall with membership
@@ -1464,14 +1576,16 @@ Forall with membership
 ---
 
 (module
-  (check
-    term: (forall
-      (binders
+  (hash_command
+    name: (identifier)
+    argument: (forall
+      binders: (binders
         (identifier))
+      relation: (operator)
       bound: (identifier)
-      body: (app
-        fn: (identifier)
-        arg: (identifier)))))
+      body: (application
+        function: (identifier)
+        argument: (identifier)))))
 
 ==============
 Forall with non-equality
@@ -1482,14 +1596,16 @@ Forall with non-equality
 ---
 
 (module
-  (check
-    term: (forall
-      (binders
+  (hash_command
+    name: (identifier)
+    argument: (forall
+      binders: (binders
         (identifier))
-      bound: (bot_const)
-      body: (app
-        fn: (identifier)
-        arg: (identifier)))))
+      relation: (operator)
+      bound: (symbol)
+      body: (application
+        function: (identifier)
+        argument: (identifier)))))
 
 ==============
 Heyting implication
@@ -1500,10 +1616,12 @@ Heyting implication
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Structure with indented fields
@@ -1519,29 +1637,28 @@ class PartialOrder (α : Sort u) where
   (declaration
     (structure
       name: (identifier)
-      (binders
+      binders: (binders
         (explicit_binder
           name: (identifier)
-          type: (sort_const
-            (identifier))))
+          type: (sort
+            level: (identifier))))
       (field
         name: (identifier)
-        type: (binary_op
-          lhs: (identifier)
-          rhs: (binary_op
-            lhs: (identifier)
-            rhs: (prop_const))))
+        type: (binary_operation
+          left: (identifier)
+          right: (binary_operation
+            left: (identifier)
+            right: (sort))))
       (field
         name: (identifier)
         type: (forall
-          (binders
+          binders: (binders
             (implicit_binder
               name: (identifier)))
-          body: (app
-            fn: (app
-              fn: (identifier)
-              arg: (identifier))
-            arg: (identifier)))))))
+          body: (application
+            function: (identifier)
+            argument: (identifier)
+            argument: (identifier)))))))
 
 ==============
 Sigma binder
@@ -1552,13 +1669,14 @@ Sigma binder
 ---
 
 (module
-  (check
-    term: (sigma
-      (binders
+  (hash_command
+    name: (identifier)
+    argument: (sigma
+      binders: (binders
         (identifier))
-      body: (app
-        fn: (identifier)
-        arg: (identifier)))))
+      body: (application
+        function: (identifier)
+        argument: (identifier)))))
 
 ==============
 Quotient literal
@@ -1569,8 +1687,9 @@ Quotient literal
 ---
 
 (module
-  (check
-    term: (quotient_lit
+  (hash_command
+    name: (identifier)
+    argument: (bracket_notation
       (identifier))))
 
 ==============
@@ -1582,8 +1701,9 @@ Bottom constant
 ---
 
 (module
-  (check
-    term: (bot_const)))
+  (hash_command
+    name: (identifier)
+    argument: (symbol)))
 
 ==============
 Top constant
@@ -1594,8 +1714,9 @@ Top constant
 ---
 
 (module
-  (check
-    term: (top_const)))
+  (hash_command
+    name: (identifier)
+    argument: (symbol)))
 
 ==============
 Set option scoped with `in`
@@ -1609,11 +1730,11 @@ def x := 1
 (module
   (set_option
     name: (identifier)
-    value: (true_const)
+    value: (identifier)
     body: (declaration
       (def
         name: (identifier)
-        body: (num_lit)))))
+        body: (number)))))
 
 ==============
 Order embedding arrow
@@ -1624,10 +1745,12 @@ Order embedding arrow
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Long right arrow
@@ -1638,10 +1761,12 @@ Long right arrow
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Declaration with universe parameters
@@ -1653,10 +1778,10 @@ abbrev Eq.ndrec.{u1, u2} : Foo := rfl
 
 (module
   (declaration
-    (abbrev
+    (def
       name: (identifier)
-      level: (identifier)
-      level: (identifier)
+      universe: (identifier)
+      universe: (identifier)
       type: (identifier)
       body: (identifier))))
 
@@ -1669,11 +1794,12 @@ Multi-element set literal
 ---
 
 (module
-  (check
-    term: (struct_lit
-      elem: (bot_const)
-      elem: (identifier)
-      elem: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (set
+      (symbol)
+      (identifier)
+      (identifier))))
 
 ==============
 Covby operator
@@ -1684,10 +1810,12 @@ Covby operator
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (bot_const)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (symbol)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Heyting negation
@@ -1698,9 +1826,11 @@ Heyting negation
 ---
 
 (module
-  (check
-    term: (unary_op
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (unary_operation
+      operator: (operator)
+      operand: (identifier))))
 
 ==============
 Set cross product
@@ -1711,10 +1841,12 @@ Set cross product
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Mathematical double-struck identifier
@@ -1725,10 +1857,11 @@ Mathematical double-struck identifier
 ---
 
 (module
-  (check
-    term: (app
-      fn: (identifier)
-      arg: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (application
+      function: (identifier)
+      argument: (identifier))))
 
 ==============
 Add decl doc command
@@ -1739,8 +1872,10 @@ add_decl_doc extrinsicFix
 ---
 
 (module
-  (decl_doc_cmd
-    name: (identifier)))
+  (declaration
+    (custom_command
+      name: (identifier)
+      argument: (identifier))))
 
 ==============
 Grind pattern command
@@ -1751,9 +1886,10 @@ grind_pattern Subtype.property => self.val
 ---
 
 (module
-  (grind_pattern_cmd
-    name: (identifier)
-    pattern: (identifier)))
+  (declaration
+    (grind_pattern
+      name: (identifier)
+      pattern: (identifier))))
 
 ==============
 PSigma type operator
@@ -1764,10 +1900,11 @@ PSigma type operator
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      right: (identifier))))
 
 ==============
 Tactic combinator <;>
@@ -1781,13 +1918,13 @@ example := by convert x <;> apply foo
   (declaration
     (example
       body: (by
-        inline: (binary_op
-          lhs: (app
-            fn: (identifier)
-            arg: (identifier))
-          rhs: (app
-            fn: (identifier)
-            arg: (identifier)))))))
+        (tactic_combination
+          left: (tactic
+            name: (identifier)
+            argument: (identifier))
+          right: (tactic
+            name: (identifier)
+            argument: (identifier)))))))
 
 ==============
 letI for instance
@@ -1798,8 +1935,9 @@ letI for instance
 ---
 
 (module
-  (check
-    term: (let
+  (hash_command
+    name: (identifier)
+    argument: (let
       name: (identifier)
       value: (identifier)
       body: (identifier))))
@@ -1813,8 +1951,9 @@ haveI for instance
 ---
 
 (module
-  (check
-    term: (have
+  (hash_command
+    name: (identifier)
+    argument: (have
       name: (identifier)
       value: (identifier)
       body: (identifier))))
@@ -1830,7 +1969,9 @@ instance (priority := 100) Foo : Bar := rfl
 (module
   (declaration
     (instance
-      value: (num_lit)
+      (config
+        name: (identifier)
+        value: (number))
       name: (identifier)
       type: (identifier)
       body: (identifier))))
@@ -1844,15 +1985,16 @@ Iff with exists on rhs
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (exists
-        (binders
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      right: (exists
+        binders: (binders
           (identifier))
-        body: (app
-          fn: (identifier)
-          arg: (identifier))))))
+        body: (application
+          function: (identifier)
+          argument: (identifier))))))
 
 ==============
 Empty set constant
@@ -1863,8 +2005,9 @@ Empty set constant
 ---
 
 (module
-  (check
-    term: (empty_const)))
+  (hash_command
+    name: (identifier)
+    argument: (symbol)))
 
 ==============
 Image operator
@@ -1875,10 +2018,12 @@ Image operator
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Preimage operator
@@ -1889,10 +2034,12 @@ Preimage operator
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Alias command
@@ -1903,9 +2050,10 @@ alias foo := bar
 ---
 
 (module
-  (alias_cmd
-    name: (identifier)
-    value: (identifier)))
+  (declaration
+    (alias
+      name: (identifier)
+      value: (identifier))))
 
 ==============
 Alias command with iff destructure
@@ -1916,11 +2064,12 @@ alias ⟨l, r⟩ := bot_covBy_iff
 ---
 
 (module
-  (alias_cmd
-    name: (anon_ctor
-      (identifier)
-      (identifier))
-    value: (identifier)))
+  (declaration
+    (alias
+      name: (anonymous_constructor
+        (identifier)
+        (identifier))
+      value: (identifier))))
 
 ==============
 Have with anon-ctor destructure
@@ -1931,9 +2080,10 @@ Have with anon-ctor destructure
 ---
 
 (module
-  (check
-    term: (have
-      name: (anon_ctor_binder
+  (hash_command
+    name: (identifier)
+    argument: (have
+      pattern: (anonymous_constructor
         (identifier)
         (identifier))
       value: (identifier)
@@ -1948,12 +2098,14 @@ Infix notation declaration
 ---
 
 (module
-  (notation_decl_cmd
+  (declaration
     (attributes
-      name: (identifier))
-    prec: (num_lit)
-    op: (str_lit)
-    target: (identifier)))
+      (attribute
+        name: (identifier)))
+    (notation
+      precedence: (number)
+      item: (string)
+      body: (identifier))))
 
 ==============
 Postfix notation declaration
@@ -1964,10 +2116,11 @@ postfix:max "⁻¹" => Inv.inv
 ---
 
 (module
-  (notation_decl_cmd
-    prec: (identifier)
-    op: (str_lit)
-    target: (identifier)))
+  (declaration
+    (notation
+      precedence: (identifier)
+      item: (string)
+      body: (identifier))))
 
 ==============
 Subset-like comparison operators
@@ -1978,10 +2131,12 @@ Subset-like comparison operators
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Approx equal operator
@@ -1992,10 +2147,12 @@ Approx equal operator
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Open with scoped command
@@ -2013,7 +2170,7 @@ def foo := 1
     body: (declaration
       (def
         name: (identifier)
-        body: (num_lit)))))
+        body: (number)))))
 
 ==============
 Universe app with numeric level
@@ -2024,10 +2181,11 @@ Universe app with numeric level
 ---
 
 (module
-  (check
-    term: (universe_app
+  (hash_command
+    name: (identifier)
+    argument: (universe_instantiation
       term: (identifier)
-      level: (num_lit))))
+      universe: (number))))
 
 ==============
 Explicit args mode on fun
@@ -2038,10 +2196,12 @@ Explicit args mode on fun
 ---
 
 (module
-  (check
-    term: (explicit_mode
+  (hash_command
+    name: (identifier)
+    argument: (explicit
       term: (fun
-        (binders (identifier))
+        binders: (binders
+          (identifier))
         body: (identifier)))))
 
 ==============
@@ -2058,11 +2218,11 @@ structure Foo where
   (declaration
     (structure
       name: (identifier)
-      (ctor
+      (constructor
         name: (identifier))
       (field
         name: (identifier)
-        type: (type_const)))))
+        type: (sort)))))
 
 ==============
 Borrow ref prefix
@@ -2073,12 +2233,14 @@ Borrow ref prefix
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (paren
-        (unary_op
-          rhs: (identifier)))
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (parenthesized
+        (unary_operation
+          operator: (operator)
+          operand: (identifier)))
+      right: (identifier))))
 
 ==============
 Let with anon-ctor destructure
@@ -2089,9 +2251,10 @@ Let with anon-ctor destructure
 ---
 
 (module
-  (check
-    term: (let
-      name: (anon_ctor_binder
+  (hash_command
+    name: (identifier)
+    argument: (let
+      pattern: (anonymous_constructor
         (identifier)
         (identifier))
       value: (identifier)
@@ -2106,14 +2269,16 @@ Forall with subset constraint
 ---
 
 (module
-  (check
-    term: (forall
-      (binders
+  (hash_command
+    name: (identifier)
+    argument: (forall
+      binders: (binders
         (identifier))
+      relation: (operator)
       bound: (identifier)
-      body: (app
-        fn: (identifier)
-        arg: (identifier)))))
+      body: (application
+        function: (identifier)
+        argument: (identifier)))))
 
 ==============
 Notation declaration
@@ -2124,9 +2289,11 @@ scoped notation "⊥" => bot
 ---
 
 (module
-  (notation_decl_cmd
-    op: (str_lit)
-    target: (identifier)))
+  (declaration
+    (modifiers)
+    (notation
+      item: (string)
+      body: (identifier))))
 
 ==============
 Scoped notation with namespace
@@ -2137,11 +2304,13 @@ scoped[Heyting] prefix:120 "∂ " => Coheyting.boundary
 ---
 
 (module
-  (notation_decl_cmd
-    namespace: (identifier)
-    prec: (num_lit)
-    op: (str_lit)
-    target: (identifier)))
+  (declaration
+    (modifiers
+      namespace: (identifier))
+    (notation
+      precedence: (number)
+      item: (string)
+      body: (identifier))))
 
 ==============
 Boundary prefix operator
@@ -2152,9 +2321,10 @@ Boundary prefix operator
 ---
 
 (module
-  (check
-    term: (unary_op
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (unary_operation
+      operand: (identifier))))
 
 ==============
 Category morphism composition
@@ -2165,10 +2335,12 @@ Category morphism composition
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Functor arrow
@@ -2179,10 +2351,12 @@ Functor arrow
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Functor composition
@@ -2193,10 +2367,12 @@ Functor composition
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Multi-source struct update
@@ -2207,8 +2383,9 @@ Multi-source struct update
 ---
 
 (module
-  (check
-    term: (struct_lit
+  (hash_command
+    name: (identifier)
+    argument: (structure_instance
       source: (identifier)
       source: (identifier))))
 
@@ -2221,26 +2398,32 @@ Struct update with no new fields
 ---
 
 (module
-  (check
-    term: (struct_lit
+  (hash_command
+    name: (identifier)
+    argument: (structure_instance
       source: (identifier))))
 
 ==============
 Obtain pattern-bind
 ==============
 
-#check obtain ⟨a, b⟩ := foo; a
+example : a := by obtain ⟨a, b⟩ := foo; exact a
 
 ---
 
 (module
-  (check
-    term: (let
-      name: (anon_ctor_binder
-        (identifier)
-        (identifier))
-      value: (identifier)
-      body: (identifier))))
+  (declaration
+    (example
+      type: (identifier)
+      body: (by
+        (obtain
+          (tuple_pattern
+            (identifier)
+            (identifier))
+          value: (identifier))
+        (tactic
+          name: (identifier)
+          argument: (identifier))))))
 
 ==============
 Down-coercion prefix
@@ -2251,9 +2434,11 @@ Down-coercion prefix
 ---
 
 (module
-  (check
-    term: (unary_op
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (unary_operation
+      operator: (operator)
+      operand: (identifier))))
 
 ==============
 Goal marker atom
@@ -2267,16 +2452,13 @@ example := by rw [foo] at h ⊢
   (declaration
     (example
       body: (by
-        inline: (app
-          fn: (app
-            fn: (app
-              fn: (app
-                fn: (identifier)
-                arg: (list_lit
-                  (identifier)))
-              arg: (identifier))
-            arg: (identifier))
-          arg: (goal_const))))))
+        (tactic
+          name: (identifier)
+          argument: (list
+            (identifier))
+          (location
+            (identifier)
+            (symbol)))))))
 
 ==============
 Suffices block
@@ -2292,34 +2474,34 @@ example := by
   (declaration
     (example
       body: (by
-        stmt: (suffices
+        (suffices
           name: (identifier)
           type: (identifier)
           value: (identifier))
-        stmt: (app
-          fn: (identifier)
-          arg: (identifier))))))
+        (tactic
+          name: (identifier)
+          argument: (identifier))))))
 
 ==============
-Where with elision marker
+Where without fields
 ==============
 
-instance (n : Nat) : OfNat Nat n where ...
+instance (n : Nat) : OfNat Nat n where
 
 ---
 
 (module
   (declaration
     (instance
-      (explicit_binder
-        name: (identifier)
-        type: (identifier))
-      type: (app
-        fn: (app
-          fn: (identifier)
-          arg: (identifier))
-        arg: (identifier))
-      (where_struct))))
+      binders: (binders
+        (explicit_binder
+          name: (identifier)
+          type: (identifier)))
+      type: (application
+        function: (identifier)
+        argument: (identifier)
+        argument: (identifier))
+      (where_fields))))
 
 ==============
 Scoped and local declaration modifiers
@@ -2331,7 +2513,7 @@ scoped instance Foo : Bar := rfl
 
 (module
   (declaration
-    (decl_modifiers)
+    (modifiers)
     (instance
       name: (identifier)
       type: (identifier)
@@ -2350,14 +2532,15 @@ example := by
   (declaration
     (example
       body: (by
-        stmt: (tactic_case
+        (tactic
           name: (identifier)
-          arg: (identifier)
-          arg: (identifier)
-          arg: (identifier)
-          body: (app
-            fn: (identifier)
-            arg: (identifier)))))))
+          argument: (identifier)
+          argument: (identifier)
+          argument: (identifier)
+          argument: (identifier)
+          body: (tactic
+            name: (identifier)
+            argument: (identifier)))))))
 
 ==============
 Struct field with implicit binder
@@ -2372,10 +2555,10 @@ instance : Foo where
   (declaration
     (instance
       type: (identifier)
-      (where_struct
-        (struct_field
+      (where_fields
+        (field_assignment
           name: (identifier)
-          (binders
+          binders: (binders
             (implicit_binder
               name: (identifier)
               name: (identifier))
@@ -2391,10 +2574,12 @@ Direct sum operators
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Lex sum operator
@@ -2405,10 +2590,12 @@ Lex sum operator
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Lex pair operator
@@ -2419,10 +2606,12 @@ Lex pair operator
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Pipe operator with have
@@ -2433,10 +2622,12 @@ Pipe operator with have
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (have
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (have
         name: (identifier)
         value: (identifier)
         body: (identifier)))))
@@ -2453,9 +2644,10 @@ example := by by_cases h : foo
   (declaration
     (example
       body: (by
-        inline: (by_cases
+        (tactic
           name: (identifier)
-          type: (identifier))))))
+          argument: (identifier)
+          argument: (identifier))))))
 
 ==============
 Subscript with proof
@@ -2466,8 +2658,9 @@ Subscript with proof
 ---
 
 (module
-  (check
-    term: (subscript
+  (hash_command
+    name: (identifier)
+    argument: (index
       term: (identifier)
       index: (identifier)
       proof: (identifier))))
@@ -2481,10 +2674,11 @@ Named arg with trailing tuple
 ---
 
 (module
-  (check
-    term: (paren
-      arg_name: (identifier)
-      arg_value: (identifier)
+  (hash_command
+    name: (identifier)
+    argument: (named_argument
+      name: (identifier)
+      value: (identifier)
       (identifier))))
 
 ==============
@@ -2498,12 +2692,14 @@ Grind attribute with direction
 (module
   (declaration
     (attributes
-      name: (identifier))
+      (attribute
+        name: (identifier)
+        (operator)))
     (theorem
       name: (identifier)
-      type: (binary_op
-        lhs: (identifier)
-        rhs: (identifier))
+      type: (binary_operation
+        left: (identifier)
+        right: (identifier))
       body: (identifier))))
 
 ==============
@@ -2521,19 +2717,18 @@ structure Task (α : Type u) where
   (declaration
     (structure
       name: (identifier)
-      (binders
+      binders: (binders
         (explicit_binder
           name: (identifier)
-          type: (type_const
-            (identifier))))
-      (ctor
+          type: (sort
+            level: (identifier))))
+      (constructor
         name: (identifier))
       (field
         name: (identifier)
         type: (identifier))
-      (identifier)
-      (identifier))))
-
+      deriving: (identifier)
+      deriving: (identifier))))
 
 ==============
 Let rec with binders
@@ -2544,23 +2739,24 @@ Let rec with binders
 ---
 
 (module
-  (check
-    term: (let
-      name: (identifier)
-      (binders
-        (explicit_binder
-          name: (identifier)
-          type: (identifier))
-        (explicit_binder
-          name: (identifier)
-          type: (identifier)))
-      type: (identifier)
-      value: (identifier)
-      body: (app
-        fn: (app
-          fn: (identifier)
-          arg: (num_lit))
-        arg: (true_const)))))
+  (hash_command
+    name: (identifier)
+    argument: (let
+      (local_definition
+        name: (identifier)
+        binders: (binders
+          (explicit_binder
+            name: (identifier)
+            type: (identifier))
+          (explicit_binder
+            name: (identifier)
+            type: (identifier)))
+        type: (identifier)
+        body: (identifier))
+      body: (application
+        function: (identifier)
+        argument: (number)
+        argument: (identifier)))))
 
 ==============
 Public meta section
@@ -2571,9 +2767,8 @@ public meta section
 ---
 
 (module
-  (public_section
-    (public)
-    (meta)))
+  (section
+    (modifiers)))
 
 ==============
 m! string macro
@@ -2584,8 +2779,9 @@ m! string macro
 ---
 
 (module
-  (check
-    term: (interpolated_str
+  (hash_command
+    name: (identifier)
+    argument: (interpolated_string
       (interpolation
         (identifier)))))
 
@@ -2606,50 +2802,50 @@ where
   (declaration
     (def
       name: (identifier)
-      (binders
+      binders: (binders
         (explicit_binder
           name: (identifier)
-          type: (binary_op
-            lhs: (app
-              fn: (identifier)
-              arg: (identifier))
-            rhs: (identifier))))
-      type: (app
-        fn: (identifier)
-        arg: (identifier))
-      body: (app
-        fn: (identifier)
-        arg: (list_lit))
-      (where_decls
-        (where_aux_def
+          type: (binary_operation
+            left: (application
+              function: (identifier)
+              argument: (identifier))
+            right: (identifier))))
+      type: (application
+        function: (identifier)
+        argument: (identifier))
+      body: (application
+        function: (identifier)
+        argument: (list))
+      (where_declarations
+        (local_definition
           name: (identifier)
-          (match_alt
-            pattern: (list_lit)
+          (alternative
+            pattern: (list)
             pattern: (identifier)
-            body: (app
-              fn: (dot_ident
+            body: (application
+              function: (dot_identifier
                 name: (identifier))
-              arg: (paren
-                (app
-                  fn: (identifier)
-                  arg: (identifier)))))
-          (match_alt
-            pattern: (binary_op
-              lhs: (identifier)
-              rhs: (identifier))
+              argument: (parenthesized
+                (application
+                  function: (identifier)
+                  argument: (identifier)))))
+          (alternative
+            pattern: (binary_operation
+              left: (identifier)
+              right: (identifier))
             pattern: (identifier)
-            body: (app
-              fn: (identifier)
-              arg: (paren
+            body: (application
+              function: (identifier)
+              argument: (parenthesized
                 (fun
-                  (binders
+                  binders: (binders
                     (identifier))
-                  body: (app
-                    fn: (identifier)
-                    arg: (paren
-                      (binary_op
-                        lhs: (identifier)
-                        rhs: (identifier)))))))))))))
+                  body: (application
+                    function: (identifier)
+                    argument: (parenthesized
+                      (binary_operation
+                        left: (identifier)
+                        right: (identifier)))))))))))))
 
 ==============
 Multi-line app continues on more-indented line
@@ -2665,23 +2861,19 @@ instance : Foo where
   (declaration
     (instance
       type: (identifier)
-      (where_struct
-        (struct_field
+      (where_fields
+        (field_assignment
           name: (identifier)
-          value: (app
-            fn: (app
-              fn: (app
-                fn: (app
-                  fn: (identifier)
-                  arg: (identifier))
-                arg: (identifier))
-              arg: (identifier))
-            arg: (paren
-              (app
-                fn: (app
-                  fn: (identifier)
-                  arg: (identifier))
-                arg: (identifier)))))))))
+          value: (application
+            function: (identifier)
+            argument: (identifier)
+            argument: (identifier)
+            argument: (identifier)
+            argument: (parenthesized
+              (application
+                function: (identifier)
+                argument: (identifier)
+                argument: (identifier)))))))))
 
 ==============
 induction tactic with match arms
@@ -2699,20 +2891,22 @@ example : Foo := by
     (example
       type: (identifier)
       body: (by
-        stmt: (induction
-          target: (identifier)
-          (match_alt
-            pattern: (identifier)
-            body: (identifier))
-          (match_alt
-            pattern: (app
-              fn: (app
-                fn: (identifier)
-                arg: (identifier))
-              arg: (identifier))
-            body: (app
-              fn: (identifier)
-              arg: (identifier))))))))
+        (tactic
+          name: (identifier)
+          argument: (identifier)
+          (with_clause
+            (alternative
+              pattern: (identifier)
+              body: (tactic
+                name: (identifier)))
+            (alternative
+              pattern: (application
+                function: (identifier)
+                argument: (identifier)
+                argument: (identifier))
+              body: (tactic
+                name: (identifier)
+                argument: (identifier)))))))))
 
 ==============
 cases tactic with match arms
@@ -2730,18 +2924,21 @@ example : Bar := by
     (example
       type: (identifier)
       body: (by
-        stmt: (induction
-          target: (identifier)
-          (match_alt
-            pattern: (identifier)
-            body: (identifier))
-          (match_alt
-            pattern: (app
-              fn: (app
-                fn: (identifier)
-                arg: (identifier))
-              arg: (identifier))
-            body: (identifier)))))))
+        (tactic
+          name: (identifier)
+          argument: (identifier)
+          (with_clause
+            (alternative
+              pattern: (identifier)
+              body: (tactic
+                name: (identifier)))
+            (alternative
+              pattern: (application
+                function: (identifier)
+                argument: (identifier)
+                argument: (identifier))
+              body: (tactic
+                name: (identifier)))))))))
 
 ==============
 cases tactic combined with <;>
@@ -2756,10 +2953,12 @@ example : Foo := by cases b <;> rfl
     (example
       type: (identifier)
       body: (by
-        inline: (binary_op
-          lhs: (induction
-            target: (identifier))
-          rhs: (identifier))))))
+        (tactic_combination
+          left: (tactic
+            name: (identifier)
+            argument: (identifier))
+          right: (tactic
+            name: (identifier)))))))
 
 ==============
 syntax declaration with named-attr and category
@@ -2770,22 +2969,24 @@ syntax (name := intro) "intro" notFollowedBy("|") (ppSpace colGt term:max)* : ta
 ---
 
 (module
-  (syntax_cmd
-    value: (identifier)
-    (str_lit)
-    (identifier)
-    (paren
-      (str_lit))
-    (syntax_postfix
-      inner: (paren
-        (app
-          fn: (app
-            fn: (identifier)
-            arg: (identifier))
-          arg: (prec_annotated
+  (declaration
+    (syntax_definition
+      (config
+        name: (identifier)
+        value: (identifier))
+      item: (string)
+      item: (syntax_group
+        name: (identifier)
+        (string))
+      item: (syntax_repetition
+        (syntax_group
+          (identifier)
+          (identifier)
+          (syntax_binding
             name: (identifier)
-            prec: (identifier)))))
-    category: (identifier)))
+            syntax: (identifier)))
+        (operator))
+      category: (identifier))))
 
 ==============
 syntax abbreviation
@@ -2796,9 +2997,10 @@ syntax clearValueStar := "*"
 ---
 
 (module
-  (syntax_cmd
-    name: (identifier)
-    (str_lit)))
+  (declaration
+    (syntax_definition
+      name: (identifier)
+      item: (string))))
 
 ==============
 macro with quotation body
@@ -2809,16 +3011,17 @@ macro "exfalso" : tactic => `(tactic| refine False.elim ?_)
 ---
 
 (module
-  (macro_cmd
-    (str_lit)
-    category: (identifier)
-    body: (quotation
+  (declaration
+    (macro
+      item: (string)
       category: (identifier)
-      (app
-        fn: (app
-          fn: (identifier)
-          arg: (identifier))
-        arg: (synth_hole)))))
+      body: (quotation
+        category: (identifier)
+        (tactic
+          name: (identifier)
+          argument: (application
+            function: (identifier)
+            argument: (synthetic_hole)))))))
 
 ==============
 macro_rules with single alt
@@ -2829,14 +3032,17 @@ macro_rules | `(tactic| rfl) => `(tactic| apply_rfl)
 ---
 
 (module
-  (macro_rules_cmd
-    (match_alt
-      pattern: (quotation
-        category: (identifier)
-        (identifier))
-      body: (quotation
-        category: (identifier)
-        (identifier)))))
+  (declaration
+    (macro_rules
+      (alternative
+        pattern: (quotation
+          category: (identifier)
+          (tactic
+            name: (identifier)))
+        body: (quotation
+          category: (identifier)
+          (tactic
+            name: (identifier)))))))
 
 ==============
 elab_rules with category and alt
@@ -2848,15 +3054,18 @@ elab_rules : tactic
 ---
 
 (module
-  (elab_rules_cmd
-    category: (identifier)
-    (match_alt
-      pattern: (quotation
-        category: (identifier)
-        (identifier))
-      body: (quotation
-        category: (identifier)
-        (identifier)))))
+  (declaration
+    (elab_rules
+      category: (identifier)
+      (alternative
+        pattern: (quotation
+          category: (identifier)
+          (tactic
+            name: (identifier)))
+        body: (quotation
+          category: (identifier)
+          (tactic
+            name: (identifier)))))))
 
 ==============
 Mutual block
@@ -2874,11 +3083,11 @@ end
   (declaration
     (def
       name: (identifier)
-      body: (num_lit)))
+      body: (number)))
   (declaration
     (def
       name: (identifier)
-      body: (num_lit)))
+      body: (number)))
   (end))
 
 ==============
@@ -2890,9 +3099,12 @@ declare_syntax_cat foo (behavior := both)
 ---
 
 (module
-  (declare_syntax_cat_cmd
-    name: (identifier)
-    behavior: (identifier)))
+  (declaration
+    (syntax_category
+      name: (identifier)
+      (config
+        name: (identifier)
+        value: (identifier)))))
 
 ==============
 Multi-line struct literal with newline-separated fields
@@ -2910,16 +3122,16 @@ def x := {
   (declaration
     (def
       name: (identifier)
-      body: (struct_lit
-        (struct_field
+      body: (structure_instance
+        (field_assignment
           name: (identifier)
-          value: (num_lit))
-        (struct_field
+          value: (number))
+        (field_assignment
           name: (identifier)
-          value: (num_lit))
-        (struct_field
+          value: (number))
+        (field_assignment
           name: (identifier)
-          value: (num_lit))))))
+          value: (number))))))
 
 ==============
 syntax with nonreserved-symbol and alternatives
@@ -2930,16 +3142,17 @@ syntax g := &"trace" <|> &"info" <|> &"warning"
 ---
 
 (module
-  (syntax_cmd
-    name: (identifier)
-    (syntax_alt
-      lhs: (nonreserved_atom
-        lit: (str_lit))
-      rhs: (syntax_alt
-        lhs: (nonreserved_atom
-          lit: (str_lit))
-        rhs: (nonreserved_atom
-          lit: (str_lit))))))
+  (declaration
+    (syntax_definition
+      name: (identifier)
+      item: (syntax_choice
+        (nonreserved_symbol
+          (string))
+        (syntax_choice
+          (nonreserved_symbol
+            (string))
+          (nonreserved_symbol
+            (string)))))))
 
 ==============
 HEq and ::ᵣ operators
@@ -2953,20 +3166,22 @@ theorem t (h : a ≍ b) : (x ::ᵣ xs).head = x := h
   (declaration
     (theorem
       name: (identifier)
-      (binders
+      binders: (binders
         (explicit_binder
           name: (identifier)
-          type: (binary_op
-            lhs: (identifier)
-            rhs: (identifier))))
-      type: (binary_op
-        lhs: (proj
-          term: (paren
-            (binary_op
-              lhs: (identifier)
-              rhs: (identifier)))
+          type: (binary_operation
+            left: (identifier)
+            operator: (operator)
+            right: (identifier))))
+      type: (binary_operation
+        left: (projection
+          term: (parenthesized
+            (binary_operation
+              left: (identifier)
+              operator: (operator)
+              right: (identifier)))
           field: (identifier))
-        rhs: (identifier))
+        right: (identifier))
       body: (identifier))))
 
 ==============
@@ -2978,19 +3193,20 @@ Typed anonymous-ctor binder in fun
 ---
 
 (module
-  (check
-    term: (fun
-      (binders
-        (explicit_binder
-          name: (anon_ctor_binder
+  (hash_command
+    name: (identifier)
+    argument: (fun
+      binders: (binders
+        (type_ascription
+          term: (anonymous_constructor
             (identifier)
             (identifier))
-          type: (binary_op
-            lhs: (identifier)
-            rhs: (identifier))))
-      body: (binary_op
-        lhs: (identifier)
-        rhs: (identifier)))))
+          type: (binary_operation
+            left: (identifier)
+            right: (identifier))))
+      body: (binary_operation
+        left: (identifier)
+        right: (identifier)))))
 
 ==============
 Antiquotation markers
@@ -3002,22 +3218,23 @@ abbrev qNF (R : Q(Type u)) := Q(NF $R)
 
 (module
   (declaration
-    (abbrev
+    (def
       name: (identifier)
-      (binders
+      binders: (binders
         (explicit_binder
           name: (identifier)
-          type: (app
-            fn: (identifier)
-            arg: (paren
-              (type_const
-                (identifier))))))
-      body: (app
-        fn: (identifier)
-        arg: (paren
-          (app
-            fn: (identifier)
-            arg: (antiquot)))))))
+          type: (application
+            function: (identifier)
+            argument: (parenthesized
+              (sort
+                level: (identifier))))))
+      body: (application
+        function: (identifier)
+        argument: (parenthesized
+          (application
+            function: (identifier)
+            argument: (antiquotation
+              name: (identifier))))))))
 
 ==============
 Antiquotation parenthesized
@@ -3028,14 +3245,15 @@ Antiquotation parenthesized
 ---
 
 (module
-  (check
-    term: (app
-      fn: (identifier)
-      arg: (paren
-        (antiquot
-          (app
-            fn: (identifier)
-            arg: (identifier)))))))
+  (hash_command
+    name: (identifier)
+    argument: (application
+      function: (identifier)
+      argument: (parenthesized
+        (antiquotation
+          (application
+            function: (identifier)
+            argument: (identifier)))))))
 
 ==============
 Antiquotation with type and repeat
@@ -3046,15 +3264,20 @@ Antiquotation with type and repeat
 ---
 
 (module
-  (check
-    term: (quotation
-      (app
-        fn: (app
-          fn: (antiquot
-            kind: (identifier))
-          arg: (antiquot))
-        arg: (antiquot
-          (antiquot))))))
+  (hash_command
+    name: (identifier)
+    argument: (quotation
+      (application
+        function: (antiquotation
+          name: (identifier)
+          kind: (identifier))
+        argument: (antiquotation
+          name: (identifier)
+          (operator))
+        argument: (antiquotation
+          (antiquotation
+            name: (identifier))
+          (operator))))))
 
 ==============
 register and unif_hint commands
@@ -3072,25 +3295,31 @@ unif_hint someHint (p : Prop) where x
 ---
 
 (module
-  (register_cmd
-    name: (identifier)
-    (struct_lit
-      (struct_field
-        name: (identifier)
-        value: (str_lit))
-      (struct_field
-        name: (identifier)
-        value: (str_lit))))
-  (register_cmd
-    name: (identifier)
-    type: (identifier)
-    value: (false_const))
-  (unif_hint_cmd
-    name: (identifier)
-    (explicit_binder
+  (declaration
+    (custom_command
       name: (identifier)
-      type: (prop_const))
-    (identifier)))
+      argument: (identifier)
+      argument: (structure_instance
+        (field_assignment
+          name: (identifier)
+          value: (string))
+        (field_assignment
+          name: (identifier)
+          value: (string)))))
+  (declaration
+    (custom_command
+      name: (identifier)
+      argument: (identifier)
+      type: (identifier)
+      body: (identifier)))
+  (declaration
+    (unification_hint
+      name: (identifier)
+      binders: (binders
+        (explicit_binder
+          name: (identifier)
+          type: (sort)))
+      (identifier))))
 
 ==============
 Struct literal field punning
@@ -3101,10 +3330,11 @@ Struct literal field punning
 ---
 
 (module
-  (check
-    term: (struct_lit
-      elem: (identifier)
-      elem: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (set
+      (identifier)
+      (identifier))))
 
 ==============
 Struct literal punned and assigned fields
@@ -3115,13 +3345,14 @@ Struct literal punned and assigned fields
 ---
 
 (module
-  (check
-    term: (struct_lit
-      (struct_field
+  (hash_command
+    name: (identifier)
+    argument: (structure_instance
+      (field_assignment
         name: (identifier))
-      (struct_field
+      (field_assignment
         name: (identifier)
-        value: (num_lit)))))
+        value: (number)))))
 
 ==============
 Struct update with punned field
@@ -3132,14 +3363,15 @@ Struct update with punned field
 ---
 
 (module
-  (check
-    term: (struct_lit
+  (hash_command
+    name: (identifier)
+    argument: (structure_instance
       source: (identifier)
-      (struct_field
+      (field_assignment
         name: (identifier))
-      (struct_field
+      (field_assignment
         name: (identifier)
-        value: (num_lit)))))
+        value: (number)))))
 
 ==============
 Set of names in an equation
@@ -3153,11 +3385,11 @@ theorem t : s = {x, y} := h
   (declaration
     (theorem
       name: (identifier)
-      type: (binary_op
-        lhs: (identifier)
-        rhs: (struct_lit
-          elem: (identifier)
-          elem: (identifier)))
+      type: (binary_operation
+        left: (identifier)
+        right: (set
+          (identifier)
+          (identifier)))
       body: (identifier))))
 
 ==============
@@ -3169,12 +3401,13 @@ Nested sets
 ---
 
 (module
-  (check
-    term: (struct_lit
-      elem: (struct_lit
-        elem: (identifier))
-      elem: (struct_lit
-        elem: (identifier)))))
+  (hash_command
+    name: (identifier)
+    argument: (set
+      (set
+        (identifier))
+      (set
+        (identifier)))))
 
 ==============
 Synth with a term
@@ -3185,13 +3418,14 @@ Synth with a term
 ---
 
 (module
-  (assert_cmd
-    target: (app
-      fn: (identifier)
-      arg: (paren
-        (app
-          fn: (identifier)
-          arg: (identifier))))))
+  (hash_command
+    name: (identifier)
+    argument: (application
+      function: (identifier)
+      argument: (parenthesized
+        (application
+          function: (identifier)
+          argument: (identifier))))))
 
 ==============
 Assertion with several names
@@ -3202,6 +3436,8 @@ assert_not_exists Finset Multiset
 ---
 
 (module
-  (assert_cmd
-    target: (identifier)
-    target: (identifier)))
+  (declaration
+    (custom_command
+      name: (identifier)
+      argument: (identifier)
+      argument: (identifier))))

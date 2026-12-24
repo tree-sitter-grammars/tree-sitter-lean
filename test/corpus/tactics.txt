@@ -11,9 +11,9 @@ example : Nat := by exact 0
     (example
       type: (identifier)
       body: (by
-        inline: (app
-          fn: (identifier)
-          arg: (num_lit))))))
+        (tactic
+          name: (identifier)
+          argument: (number))))))
 
 ==============
 Tactic block
@@ -29,9 +29,9 @@ example : Nat := by
     (example
       type: (identifier)
       body: (by
-        stmt: (app
-          fn: (identifier)
-          arg: (num_lit))))))
+        (tactic
+          name: (identifier)
+          argument: (number))))))
 
 ==============
 Multiple tactics
@@ -46,12 +46,13 @@ example : True := by
 (module
   (declaration
     (example
-      type: (true_const)
+      type: (identifier)
       body: (by
-        stmt: (identifier)
-        stmt: (app
-          fn: (identifier)
-          arg: (identifier))))))
+        (tactic
+          name: (identifier))
+        (tactic
+          name: (identifier)
+          argument: (identifier))))))
 
 ==============
 Do block braceless
@@ -67,16 +68,16 @@ def main : IO Unit := do
   (declaration
     (def
       name: (identifier)
-      type: (app
-        fn: (identifier)
-        arg: (identifier))
-      body: (do_block
-        stmt: (app
-          fn: (identifier)
-          arg: (str_lit))
-        stmt: (app
-          fn: (identifier)
-          arg: (str_lit))))))
+      type: (application
+        function: (identifier)
+        argument: (identifier))
+      body: (do
+        (application
+          function: (identifier)
+          argument: (string))
+        (application
+          function: (identifier)
+          argument: (string))))))
 
 ==============
 Do with let bind
@@ -92,16 +93,16 @@ def main : IO Unit := do
   (declaration
     (def
       name: (identifier)
-      type: (app
-        fn: (identifier)
-        arg: (identifier))
-      body: (do_block
-        stmt: (let
+      type: (application
+        function: (identifier)
+        argument: (identifier))
+      body: (do
+        (let
           name: (identifier)
           value: (identifier))
-        stmt: (app
-          fn: (identifier)
-          arg: (identifier))))))
+        (application
+          function: (identifier)
+          argument: (identifier))))))
 
 ==============
 Inline do
@@ -115,10 +116,9 @@ def main := do return 0
   (declaration
     (def
       name: (identifier)
-      body: (do_block
-        inline: (app
-          fn: (identifier)
-          arg: (num_lit))))))
+      body: (do
+        (return
+          value: (number))))))
 
 ==============
 Show tactic bare
@@ -131,11 +131,12 @@ example : True := by show True; trivial
 (module
   (declaration
     (example
-      type: (true_const)
+      type: (identifier)
       body: (by
-        inline: (show
-          type: (true_const))
-        inline: (identifier)))))
+        (show
+          type: (identifier))
+        (tactic
+          name: (identifier))))))
 
 ==============
 Simp star
@@ -148,10 +149,458 @@ example : True := by simp [*, foo]
 (module
   (declaration
     (example
-      type: (true_const)
+      type: (identifier)
       body: (by
-        inline: (app
-          fn: (identifier)
-          arg: (list_lit
+        (tactic
+          name: (identifier)
+          argument: (list
             (star)
             (identifier)))))))
+
+====================
+Clauses of a tactic in an alternative
+====================
+
+theorem a : p := by
+  cases x with
+  | inl h => simpa [a] using h
+  | inr h => simp at h
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (tactic
+          name: (identifier)
+          argument: (identifier)
+          (with_clause
+            (alternative
+              pattern: (application
+                function: (identifier)
+                argument: (identifier))
+              body: (tactic
+                name: (identifier)
+                argument: (list
+                  (identifier))
+                (using_clause
+                  (identifier))))
+            (alternative
+              pattern: (application
+                function: (identifier)
+                argument: (identifier))
+              body: (tactic
+                name: (identifier)
+                (location
+                  (identifier))))))))))
+
+====================
+Finally on the same line
+====================
+
+def a := do
+  try b finally c
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (try
+          body: (identifier)
+          (finally
+            body: (identifier)))))))
+
+====================
+Rewrite with locations
+====================
+
+theorem a : p := by
+  rw [← b, c x] at h ⊢
+  simp only [d, -e, ↓f] at *
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (tactic
+          name: (identifier)
+          argument: (list
+            (unary_operation
+              operand: (identifier))
+            (application
+              function: (identifier)
+              argument: (identifier)))
+          (location
+            (identifier)
+            (symbol)))
+        (tactic
+          name: (identifier)
+          argument: (identifier)
+          argument: (list
+            (identifier)
+            (unary_operation
+              operand: (identifier))
+            (unary_operation
+              operand: (identifier)))
+          (location
+            (star)))))))
+
+====================
+Induction with alternatives
+====================
+
+theorem a : p := by
+  induction x using foo generalizing y with
+  | zero => simp
+  | succ n ih | b =>
+    exact ih
+  | _ => skip
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (tactic
+          name: (identifier)
+          argument: (identifier)
+          (using_clause
+            (identifier))
+          (generalizing_clause
+            (identifier))
+          (with_clause
+            (alternative
+              pattern: (identifier)
+              body: (tactic
+                name: (identifier)))
+            (alternative
+              pattern: (application
+                function: (identifier)
+                argument: (identifier)
+                argument: (identifier))
+              pattern: (identifier)
+              body: (tactic
+                name: (identifier)
+                argument: (identifier)))
+            (alternative
+              pattern: (hole)
+              body: (tactic
+                name: (identifier)))))))))
+
+====================
+Patterns of rcases and rintro
+====================
+
+theorem a : p := by
+  rcases h with ⟨x, hx⟩ | (y : b) | rfl
+  rintro ⟨-, _⟩ @c
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (tactic
+          name: (identifier)
+          argument: (identifier)
+          (with_clause
+            (or_pattern
+              (tuple_pattern
+                (identifier)
+                (identifier))
+              (parenthesized_pattern
+                (identifier)
+                type: (identifier))
+              (identifier))))
+        (tactic
+          name: (identifier)
+          (tuple_pattern
+            (clear_pattern)
+            (hole))
+          (explicit_pattern
+            (identifier)))))))
+
+====================
+Combinations of tactics
+====================
+
+theorem a : p := by
+  constructor <;> (intro x; simp) <;> first | rfl | exact b
+  all_goals try simp
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (tactic_combination
+          left: (tactic_combination
+            left: (tactic
+              name: (identifier))
+            right: (tactic_block
+              (tactic
+                name: (identifier)
+                argument: (identifier))
+              (tactic
+                name: (identifier))))
+          right: (tactic
+            name: (identifier)
+            (alternative
+              body: (tactic
+                name: (identifier)))
+            (alternative
+              body: (tactic
+                name: (identifier)
+                argument: (identifier)))))
+        (tactic
+          name: (identifier)
+          body: (tactic
+            name: (identifier)
+            body: (tactic
+              name: (identifier))))))))
+
+====================
+Match with tactics
+====================
+
+theorem a : p := by
+  match x with
+  | 0 => simp
+  | n + 1 => exact b
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (match
+          (discriminant
+            term: (identifier))
+          (alternative
+            pattern: (number)
+            body: (tactic
+              name: (identifier)))
+          (alternative
+            pattern: (binary_operation
+              left: (identifier)
+              right: (number))
+            body: (tactic
+              name: (identifier)
+              argument: (identifier))))))))
+
+====================
+Named cases
+====================
+
+theorem a : p := by
+  case b x | c =>
+    simp
+  next h => exact h
+  · conv at h => lhs; rw [d]
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (tactic
+          name: (identifier)
+          argument: (identifier)
+          argument: (identifier)
+          argument: (identifier)
+          body: (tactic
+            name: (identifier)))
+        (tactic
+          name: (identifier)
+          argument: (identifier)
+          body: (tactic
+            name: (identifier)
+            argument: (identifier)))
+        (tactic_block
+          (tactic
+            name: (identifier)
+            (location
+              (identifier))
+            body: (tactic
+              name: (identifier))
+            body: (tactic
+              name: (identifier)
+              argument: (list
+                (identifier)))))))))
+
+====================
+Bullet after an empty block
+====================
+
+theorem a : p := by
+  · have : q := by
+  · simp
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (tactic_block
+          (have
+            type: (identifier)
+            value: (by)))
+        (tactic_block
+          (tactic
+            name: (identifier)))))))
+
+====================
+Configuration of a tactic
+====================
+
+theorem a : p := by
+  simp +arith -decide (config := { x := 1 }) (discharger := omega) [b]
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (tactic
+          name: (identifier)
+          (flag)
+          (flag)
+          argument: (named_argument
+            name: (identifier)
+            value: (structure_instance
+              (field_assignment
+                name: (identifier)
+                value: (number))))
+          argument: (named_argument
+            name: (identifier)
+            body: (tactic
+              name: (identifier)))
+          argument: (list
+            (identifier)))))))
+
+================================================================================
+Arguments that are tactics
+================================================================================
+
+example : a := by
+  simp (discharger := intro x; simp) [h]
+  linear_combination (norm := (rw [a]; ring1)) h
+  foo (norm := b)
+
+--------------------------------------------------------------------------------
+
+(module
+  (declaration
+    (example
+      (identifier)
+      (by
+        (tactic
+          (identifier)
+          (named_argument
+            (identifier)
+            (tactic
+              (identifier)
+              (identifier))
+            (tactic
+              (identifier)))
+          (list
+            (identifier)))
+        (tactic
+          (identifier)
+          (application
+            (named_argument
+              (identifier)
+              (tactic_block
+                (tactic
+                  (identifier)
+                  (list
+                    (identifier)))
+                (tactic
+                  (identifier))))
+            (identifier)))
+        (tactic
+          (identifier)
+          (named_argument
+            (identifier)
+            (identifier)))))))
+
+================================================================================
+List of tactics
+================================================================================
+
+example : a := by
+  constructor <;> [skip; apply b] <;> simp
+
+--------------------------------------------------------------------------------
+
+(module
+  (declaration
+    (example
+      (identifier)
+      (by
+        (tactic_combination
+          (tactic_combination
+            (tactic
+              (identifier))
+            (tactic_list
+              (tactic
+                (identifier))
+              (tactic
+                (identifier)
+                (identifier))))
+          (tactic
+            (identifier)))))))
+
+================================================================================
+Names of tactic arguments in a binder
+================================================================================
+
+def f : (norm : Nat) → Nat := norm (disch, x)
+
+--------------------------------------------------------------------------------
+
+(module
+  (declaration
+    (def
+      (identifier)
+      (dependent_arrow
+        (explicit_binder
+          (identifier)
+          (identifier))
+        (identifier))
+      (application
+        (identifier)
+        (tuple
+          (identifier)
+          (identifier))))))

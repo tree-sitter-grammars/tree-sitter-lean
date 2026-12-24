@@ -11,15 +11,10 @@ fold, indent, locals, and injection queries live under `queries/`.
 
 A **static concrete-syntax** parser for the parts of Lean 4 that
 matter to editor tooling: highlighting, folding, indentation,
-scope-aware features. Coverage is still [far from
-complete](#coverage). Node names mirror Lean's own `SyntaxNodeKind`s
-where doing so costs nothing — `Lean.Parser.Command.import` becomes
-`import`, `Lean.Parser.Term.app` becomes `app`. Highlight captures use
-the nvim-treesitter naming that maps back to Lean's
-[`SemanticTokenType`][stt] vocabulary, so cold-start coloring lines up
-with what the LSP server emits at runtime.
-
-[stt]: https://github.com/leanprover/lean4/blob/master/src/Lean/Data/Lsp/LanguageFeatures.lean
+scope-aware features. See [below](#coverage) for its
+coverage. Nodes are named after what they are (`application`,
+`binary_operation`, `structure_instance`, …), and their parts are
+fields. Highlight captures use the nvim-treesitter names.
 
 ## What this is *not*
 
@@ -34,14 +29,12 @@ Concretely, this grammar does **not** support:
 - User-defined `notation` / `syntax` / `macro` extensions. The
   `notation`, `prefix`, `infix`, `infixl`, `infixr`, `postfix`,
   `syntax`, `macro`, and `macro_rules` commands themselves parse, but
-  uses of the operators they introduce inside other code are only
-  recognized when they're already in the static operator table.
-- The full set of Mathlib tactics. Tactics are uniformly parsed as
-  generic term-shaped invocations; tooling can dispatch on the head
-  identifier of an `app` node for highlighting.
-- Attributes on individual structure fields. Multi-name fields
-  (`x y : T`) parse, but only the first name is the field's `name`; the
-  others end up in its `binders`.
+  the grammar doesn't know the syntax they introduce. An unknown
+  mathematical symbol is parsed as an operator with the precedence of a
+  comparison.
+- Tactics by name. All of them, also those of Mathlib, are parsed as a
+  `tactic` with a `name` and arguments; tooling can use the `name` for
+  highlighting.
 
 `end` is treated as a top-level command rather than a nested closer.
 Files in lean4 and Mathlib routinely leave namespaces unclosed
@@ -50,50 +43,73 @@ better.
 
 ## Coverage
 
-About 13% of the files in Mathlib and 32% of those in Lean's own `src`
-directory parse without any error (December 2026). In the others, the
-errors are usually local, but can affect everything up to the next
-declaration or beyond. Common syntax that is still missing:
+The goal is to parse Lean itself completely. Notation that is defined in
+libraries comes second.
 
-- `calc` blocks
-- anonymous `have : T := …`
-- `let pat := e | alternative`
-- several patterns in one alternative (`| a | b => …`)
-- `if … then …` without `else` in `do` blocks
-- tactic clauses with patterns, such as `rcases h with ⟨x, y⟩`
+| Files | without any error |
+| --- | --- |
+| Lean's own `src` directory | 98% |
+| Lean's tests | 92% |
+| Mathlib | 79% |
 
-Some syntax parses without an error, but not into a useful tree: the
-lines of a `·` block and a `termination_by` clause become arguments of a
-single application.
+(December 2026. Lean's tests include some that are not valid.) In the
+others, the errors are usually confined to one declaration. For 97% of the
+files in `src`, the tree also agrees with that of Lean's own parser about
+what belongs together.
+
+Of Lean's syntax, a few rare forms are missing, like binders of a structure's
+constructor (`where mk (p) ::`). Of Mathlib's, it is mostly notation with
+brackets or bars of its own, for example `K⟮X⟯`, `|x|`, `𝓝[≠] x`, or
+`{f n | n : ℕ}`.
+
+Tactics with a term as their argument (`exact`, `rw`, …), with a block
+(`all_goals`, `case`, …), or with alternatives (`cases`, `induction`, …)
+are known to the scanner, see `is_term_tactic` there. Any other name takes
+arguments like a function. Clauses (`at h`, `using h`, `with x y`,
+`generalizing x`) are nodes of their own.
 
 ## Layout
 
-Tactic and do blocks use the external scanner's indent stack. A
-newline-introduced indented region opens a block; subsequent same-
-indent lines are separators; a dedent or a closing bracket closes the
-block. EOF closes every open block. Unlike in Lean, a block can't start
-on the same line as its `by` or `do` and continue on the next.
+Lean's blocks depend on the column of their first token. The external
+scanner keeps a stack of these columns and of the open brackets, and emits
+a token where a block starts, between its items, and where it ends. A
+closing bracket and the end of the file also end a block.
+
+A command keyword in column 0 ends everything that is still open, even
+brackets, so that an unfinished declaration rarely affects the next one.
+The keywords are listed in `is_command_word` in the scanner: add new
+commands there, too.
 
 ## State-count budget
 
-The generated `parser.c` is currently about 19 MB, with 4,000 states,
-and compiles to a library of 3.5 MB. The grammar intentionally keeps
-tactic and do-element vocabularies generic to avoid LR state
-explosion. Two things are expensive, so double-check the budget after
-changing them:
+The generated `parser.c` is currently about 13 MB, with 4,500 states, and
+compiles to a library of 2.7 MB. Every context of a term (in parentheses,
+before `then`, in a block, …) would need its own copy of all term states,
+which more than doubled the size, and made it take 50 times as long to
+generate.
 
-- Choices and optional parts in the middle of a rule, especially before
-  a `_term`. Move them into a hidden rule.
-- A `_term` followed by something no other `_term` is followed by, if it
-  is an external token or overlaps with another token. Each such place
-  needs its own copy of all term states.
+Therefore, the grammar accepts the same tokens after every term, and the
+scanner makes sure that only the layout tokens and brackets that fit are
+used. This is explained in `grammar.js` under "Follow sets". If the number
+of states goes up a lot after a change, there is probably a term, an
+argument, or a list of binders in a new context where fewer tokens are
+valid. CI fails if there are more than 5,000 states.
+
+States with more than 64 valid symbols have a full row in the parse table,
+which is most of the size. Every token and every rule is a column of it.
+That's why tokens that are valid in the same places are a single one where
+the tree doesn't have to tell them apart (`one_token`), and why small rules
+are inlined.
+
+The grammar also keeps the vocabulary of tactics generic to avoid more
+states.
 
 ## Layout
 
 ```
 grammar.js               — grammar definition
 src/scanner.c            — external scanner (identifiers, comments,
-                           raw strings, indent tracking)
+                           raw strings, brackets, indent tracking)
 queries/
   highlights.scm         — syntax highlighting
   injections.scm         — markdown injection in doc-comments

@@ -7,14 +7,16 @@ Comparisons bind tighter than connectives
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (binary_op
-        lhs: (identifier)
-        rhs: (identifier))
-      rhs: (binary_op
-        lhs: (identifier)
-        rhs: (identifier)))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (binary_operation
+        left: (identifier)
+        right: (identifier))
+      operator: (operator)
+      right: (binary_operation
+        left: (identifier)
+        right: (identifier)))))
 
 ==============
 Arrow binds tighter than iff
@@ -25,12 +27,13 @@ Arrow binds tighter than iff
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (binary_op
-        lhs: (identifier)
-        rhs: (identifier))
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (binary_operation
+        left: (identifier)
+        right: (identifier))
+      right: (identifier))))
 
 ==============
 Conjunction is right-associative
@@ -41,12 +44,15 @@ Conjunction is right-associative
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (binary_op
-        lhs: (identifier)
-        rhs: (identifier)))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      operator: (operator)
+      right: (binary_operation
+        left: (identifier)
+        operator: (operator)
+        right: (identifier)))))
 
 ==============
 Boolean and is left-associative
@@ -57,12 +63,13 @@ Boolean and is left-associative
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (binary_op
-        lhs: (identifier)
-        rhs: (identifier))
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (binary_operation
+        left: (identifier)
+        right: (identifier))
+      right: (identifier))))
 
 ==============
 Negation of an equality
@@ -73,11 +80,12 @@ Negation of an equality
 ---
 
 (module
-  (check
-    term: (unary_op
-      rhs: (binary_op
-        lhs: (identifier)
-        rhs: (identifier)))))
+  (hash_command
+    name: (identifier)
+    argument: (unary_operation
+      operand: (binary_operation
+        left: (identifier)
+        right: (identifier)))))
 
 ==============
 Unary minus of a power
@@ -88,11 +96,13 @@ Unary minus of a power
 ---
 
 (module
-  (check
-    term: (unary_op
-      rhs: (binary_op
-        lhs: (identifier)
-        rhs: (num_lit)))))
+  (hash_command
+    name: (identifier)
+    argument: (unary_operation
+      operand: (binary_operation
+        left: (identifier)
+        operator: (operator)
+        right: (number)))))
 
 ==============
 Lattice operator in a comparison
@@ -103,12 +113,15 @@ Lattice operator in a comparison
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (binary_op
-        lhs: (identifier)
-        rhs: (identifier))
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (binary_operation
+        left: (identifier)
+        operator: (operator)
+        right: (identifier))
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Pipeline takes the whole sum
@@ -119,12 +132,14 @@ Pipeline takes the whole sum
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (binary_op
-        lhs: (identifier)
-        rhs: (identifier))
-      rhs: (identifier))))
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (binary_operation
+        left: (identifier)
+        right: (identifier))
+      operator: (operator)
+      right: (identifier))))
 
 ==============
 Dollar with a lead term
@@ -135,12 +150,14 @@ Dollar with a lead term
 ---
 
 (module
-  (check
-    term: (binary_op
-      lhs: (identifier)
-      rhs: (binary_op
-        lhs: (identifier)
-        rhs: (fun
-          (binders
+  (hash_command
+    name: (identifier)
+    argument: (binary_operation
+      left: (identifier)
+      right: (binary_operation
+        left: (identifier)
+        operator: (operator)
+        right: (fun
+          binders: (binders
             (identifier))
           body: (identifier))))))

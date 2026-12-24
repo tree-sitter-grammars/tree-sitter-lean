@@ -14,14 +14,15 @@ example : p := by
     (example
       type: (identifier)
       body: (by
-        stmt: (have
+        (have
           name: (identifier)
           type: (identifier)
           value: (by
-            stmt: (identifier)))
-        stmt: (app
-          fn: (identifier)
-          arg: (identifier))))))
+            (tactic
+              name: (identifier))))
+        (tactic
+          name: (identifier)
+          argument: (identifier))))))
 
 ==============
 Closing two blocks at once
@@ -40,18 +41,19 @@ example : p := by
     (example
       type: (identifier)
       body: (by
-        stmt: (have
+        (have
           name: (identifier)
           type: (identifier)
           value: (by
-            stmt: (have
+            (have
               name: (identifier)
               type: (identifier)
               value: (by
-                stmt: (identifier)))))
-        stmt: (app
-          fn: (identifier)
-          arg: (identifier))))))
+                (tactic
+                  name: (identifier))))))
+        (tactic
+          name: (identifier)
+          argument: (identifier))))))
 
 ==============
 Bracket closes a block
@@ -67,13 +69,13 @@ theorem t : p := foo (by
     (theorem
       name: (identifier)
       type: (identifier)
-      body: (app
-        fn: (app
-          fn: (identifier)
-          arg: (paren
-            (by
-              stmt: (identifier))))
-        arg: (identifier)))))
+      body: (application
+        function: (identifier)
+        argument: (parenthesized
+          (by
+            (tactic
+              name: (identifier))))
+        argument: (identifier)))))
 
 ==============
 Comment lines don't take part in layout
@@ -93,16 +95,17 @@ example : p := by
     (example
       type: (identifier)
       body: (by
-        stmt: (have
+        (have
           name: (identifier)
           type: (identifier)
           value: (by
-            stmt: (identifier)))
+            (tactic
+              name: (identifier))))
         (line_comment)
         (line_comment)
-        stmt: (app
-          fn: (identifier)
-          arg: (identifier))))))
+        (tactic
+          name: (identifier)
+          argument: (identifier))))))
 
 ==============
 Match alternative left of a nested block
@@ -120,11 +123,94 @@ def f := match x with
     (def
       name: (identifier)
       body: (match
-        scrutinee: (identifier)
-        (match_alt
+        (discriminant
+          term: (identifier))
+        (alternative
           pattern: (identifier)
           body: (by
-            stmt: (identifier)))
-        (match_alt
+            (tactic
+              name: (identifier))))
+        (alternative
           pattern: (identifier)
           body: (identifier))))))
+
+====================
+Unicode identifier at the start of a line
+====================
+
+theorem a : p :=
+c₁
+
+theorem b : p :=
+h.symm
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier)))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
+
+====================
+Where in the column of the block before it
+====================
+
+def a : m b := do
+  match c with
+  | _ => return d
+  where
+  f : b := e
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      type: (application
+        function: (identifier)
+        argument: (identifier))
+      body: (do
+        (match
+          (discriminant
+            term: (identifier))
+          (alternative
+            pattern: (hole)
+            body: (return
+              value: (identifier)))))
+      (where_declarations
+        (local_definition
+          name: (identifier)
+          type: (identifier)
+          body: (identifier))))))
+
+====================
+Doc comment in column 0 in an attribute
+====================
+
+@[to_additive (attr := simp)
+/-- doc -/]
+theorem a : p := rfl
+
+---
+
+(module
+  (declaration
+    (attributes
+      (attribute
+        name: (identifier)
+        argument: (named_argument
+          name: (identifier)
+          value: (identifier)))
+      (doc_comment))
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier))))
