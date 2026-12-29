@@ -127,7 +127,7 @@ const ARGUMENT = $ => [
 const LEAD = $ => [
   'fun', 'λ', '⇓', '⇓?', $._let_start, 'show', 'if', 'bif', 'match', 'match_expr',
   '∀', 'forall', 'Π', '∃', 'exists', 'Σ', "Σ'", alias($._big_op, $.operator), 'by', 'by?', 'do', 'do←', 'do<-', 'for', 'while', 'unless', 'try', 'return',
-  'calc', 'open', 'set_option', $._prefix_keyword, 'throwError', 'panic!', 'dbg_trace', 'throwErrorAt', $._trace, 'unsafe', 'private', $._prefix_tok,
+  'calc', 'open', 'set_option', $._prefix_keyword, 'nomatch', 'throwError', 'panic!', 'dbg_trace', 'throwErrorAt', $._trace, 'unsafe', 'private', $._prefix_tok,
   $._binder_lparen, $._binder_lbracket, $._binder_lbrace, $._lbraces, $._lstrict,
 ];
 
@@ -404,9 +404,9 @@ export default grammar({
     _syntax_item: $ => choice($._syntax_atom, $.syntax_repetition, $.syntax_choice),
     _syntax_atom: $ => choice($.string, $.nonreserved_symbol, $.identifier, $._antiquotation, $.syntax_binding, $.syntax_group),
     syntax_group: $ => prec.right(seq(choice(alias($._lparen, '('), seq(field('name', $.identifier), alias($._immediate_lparen, '('))),
-      sep1(repeat1($._syntax_item), choice(',', '=>', ':=')), close($, '('))),
-    // `x:term`, `term:max`, `x:(…)`, `a:50`
-    syntax_binding: $ => prec.right(seq(field('name', $.identifier), token.immediate(':'), field('syntax', choice($._level, $.string, $.nonreserved_symbol, $.syntax_group, alias($._repeated_group, $.syntax_repetition))), optional(seq($._precedence, repeat($._repetition_op))))),
+      choice(sep1(repeat1($._syntax_item), choice(',', '=>', ':=')), '...'), close($, '('))),
+    // `x:term`, `term:max`, `x:(…)`, `a:50`, `x:50:(scoped y => z)`
+    syntax_binding: $ => prec.right(seq(field('name', $.identifier), token.immediate(':'), field('syntax', choice($._level, $.string, $.nonreserved_symbol, $.syntax_group, alias($._repeated_group, $.syntax_repetition))), optional(choice(seq($._precedence, repeat($._repetition_op)), seq(token.immediate(':'), field('syntax', $.syntax_group)))))),
     _repeated_group: $ => prec.right(1, seq(choice($.identifier, $.syntax_group), repeat1($._repetition_op))),
     _repetition_op: $ => alias(choice(...['*', '?', '+', ',*', ',+', ',*,?', ',+,?'].map(x => token.immediate(x)), '?'), $.operator),
     syntax_repetition: $ => prec.left(seq($._syntax_atom, repeat1($._repetition_op))),
@@ -625,7 +625,8 @@ export default grammar({
     _quantifier: $ => seq($._quantifier_head, field('body', $._term)),
     _quantifier_head: $ => seq($._head_start, $._binders_start, field('binders', alias($._patterns, $.binders)), $._binders_end, optional($._type),
       optional($._bound), ',', $._head_end),
-    _bound: $ => seq(field('relation', choice($._cmp_op, 'in', '∂')), field('bound', $._op_term), optional(seq('with', field('condition', $._op_term)))),
+    _bound: $ => choice(seq(field('relation', choice($._cmp_op, 'in', '∂')), field('bound', $._op_term), optional($._bound_condition)), $._bound_condition),
+    _bound_condition: $ => seq('with', field('condition', $._op_term)),
     forall: $ => prec.right(seq(choice('∀', 'forall', 'Π'), $._quantifier)),
     exists: $ => prec.right(seq(choice('∃', 'exists'), $._quantifier)),
     sigma: $ => prec.right(seq(choice('Σ', "Σ'"), $._quantifier)),
@@ -684,6 +685,7 @@ export default grammar({
     _assertion_follow: $ => follow($, $._assertion, $._after_end),
     _keyword_application: $ => choice(choice(
       prec.right(seq(field('name', alias($._prefix_keyword, $.identifier)), optional($._precedence), repeat($.config), optional(field('argument', $._term)))),
+      prec.right(seq(field('name', alias('nomatch', $.identifier)), sep1(field('argument', $._term), ','))),
       prec.right(seq(field('name', alias(choice('throwError', 'panic!'), $.identifier)), optional(field('argument', $._term)))),
       prec.right(seq(field('name', alias('throwErrorAt', $.identifier)), $._message_start, field('argument', $._arg), field('argument', $._term))),
       seq(field('name', alias(choice('throwError', 'panic!', 'dbg_trace'), $.identifier)), choice($._message_expected, field('argument', alias($._interpolation_string, $.interpolated_string)))),
@@ -695,7 +697,7 @@ export default grammar({
     // The string is interpolated even without a prefix. The scanner only returns this token if there is a `{` in it.
     _interpolation_string: $ => seq(alias($._interpolation_quote, '"'), repeat(choice($.escape_sequence, $.interpolation, token.immediate(prec(1, /[^"\\\{]+/)))), '"'),
     _trace: _ => token('trace['),
-    _prefix_keyword: _ => one_token('nomatch', 'mod_cast', 'leading_parser', 'trailing_parser'),
+    _prefix_keyword: _ => one_token('mod_cast', 'leading_parser', 'trailing_parser'),
     _bit_vector: $ => prec.left(PREC.max, seq(field('left', $._max_term), field('operator', alias(token.immediate(/#'?/), $.operator)), field('right', $._term_atom))),
     _let_expr: $ => seq('let_expr', $._pattern_start, field('pattern', $._op_term), choice(':=', '←', '<-'), field('value', $._body), field('else', $.else_alternative)),
     else_alternative: $ => prec.right(seq(alias($._else_bar, '|'), field('body', $._do_block))),
@@ -781,7 +783,8 @@ export default grammar({
       // `guard_target =ₛ x`
       seq(field('name', $.identifier), field('operator', $._cmp_op), field('argument', $._term)),
       seq(field('name', alias(choice('case', "case'"), $.identifier)), sep1(repeat1(field('argument', $._arg)), '|')),
-      seq(field('name', alias(choice(one_token('rintro', 'ext1'), 'ext'), $.identifier)), optional($._rcases_patterns), optional(seq(':', $.number))),
+      seq(field('name', alias(choice('ext1', 'ext'), $.identifier)), optional($._rcases_patterns), optional(seq(':', $.number))),
+      seq(field('name', alias('rintro', $.identifier)), optional($._rcases_patterns), optional($._type)),
       seq(field('name', alias($._hash_name, $.identifier)), optional($.doc_comment))),
       repeat($._clause))),
     // `cases h : x`

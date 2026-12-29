@@ -214,3 +214,329 @@ theorem a : p := rfl
       name: (identifier)
       type: (identifier)
       body: (identifier))))
+
+====================
+`let` in column 0
+====================
+
+def f :=
+let x := y
+x
+
+theorem a : b :=
+have h := c
+foo h
+
+def g :=
+let rec h := 1
+h
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (let
+        name: (identifier)
+        value: (identifier)
+        body: (identifier))))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (have
+        name: (identifier)
+        value: (identifier)
+        body: (application
+          function: (identifier)
+          argument: (identifier)))))
+  (declaration
+    (def
+      name: (identifier)
+      body: (let
+        (local_definition
+          name: (identifier)
+          body: (number))
+        body: (identifier)))))
+
+====================
+Commands after a comment on the same line
+====================
+
+def f := x
+
+/-- a -/ def g := 1
+
+theorem h : a := by
+  simp
+
+/-- b -/ @[simp] theorem i : b := c
+
+/- c -/ /- d -/ #eval 1
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (identifier)))
+  (doc_comment)
+  (declaration
+    (def
+      name: (identifier)
+      body: (number)))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (tactic
+          name: (identifier)))))
+  (doc_comment)
+  (declaration
+    (attributes
+      (attribute
+        name: (identifier)))
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (identifier)))
+  (block_comment)
+  (block_comment)
+  (hash_command
+    name: (identifier)
+    argument: (number)))
+
+====================
+Value of a `←` on its own line
+====================
+
+def f := do
+  let x ←
+    foo a
+    b
+  let some y ←
+    foo c | return
+  let z ←
+    let some w := a | b
+    w
+  x
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (let
+          name: (identifier)
+          value: (application
+            function: (identifier)
+            argument: (identifier)
+            argument: (identifier)))
+        (let
+          pattern: (application
+            function: (identifier)
+            argument: (identifier))
+          value: (application
+            function: (identifier)
+            argument: (identifier))
+          else: (else_alternative
+            body: (return)))
+        (let
+          name: (identifier)
+          value: (let
+            pattern: (application
+              function: (identifier)
+              argument: (identifier))
+            value: (identifier)
+            else: (else_alternative
+              body: (identifier)))
+          value: (identifier))
+        (identifier)))))
+
+====================
+Items in the column of a value
+====================
+
+def f := do
+  let x ←
+    foo fun a =>
+    bar a
+    let y := b
+    return y
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (let
+          name: (identifier)
+          value: (application
+            function: (identifier)
+            argument: (fun
+              binders: (binders
+                (identifier))
+              body: (application
+                function: (identifier)
+                argument: (identifier))))
+          value: (let
+            name: (identifier)
+            value: (identifier))
+          value: (return
+            value: (identifier)))))))
+
+====================
+What follows a value on its own line
+====================
+
+example : a := by
+  set x :=
+    foo y with h
+  have i :=
+    foo; simp
+  obtain ⟨b, c⟩ :=
+    foo, bar
+  simp
+
+def f := do
+  let x :=
+    foo; bar
+  x
+
+---
+
+(module
+  (declaration
+    (example
+      type: (identifier)
+      body: (by
+        (let
+          name: (identifier)
+          value: (application
+            function: (identifier)
+            argument: (identifier))
+          proof: (identifier))
+        (have
+          name: (identifier)
+          value: (identifier))
+        (tactic
+          name: (identifier))
+        (obtain
+          (tuple_pattern
+            (identifier)
+            (identifier))
+          value: (identifier)
+          value: (identifier))
+        (tactic
+          name: (identifier)))))
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (let
+          name: (identifier)
+          value: (identifier))
+        (identifier)
+        (identifier)))))
+
+====================
+Long names at the start of a block
+====================
+
+theorem t : a := by
+  · decideVeryLongFunctionNameWithManyCharacters x
+    simp
+  · simp
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (tactic_block
+          (tactic
+            name: (identifier)
+            argument: (identifier))
+          (tactic
+            name: (identifier)))
+        (tactic_block
+          (tactic
+            name: (identifier)))))))
+
+====================
+Characters and raw strings before the `|` of a `let`
+====================
+
+def f := do
+  let some x := find '(' | return
+  let some x := find ';' | return
+  let some x := find '"' | return
+  let some x := find '\'' | return
+  let some x := find r"\" r#"a"b"# | return
+  x
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (let
+          pattern: (application
+            function: (identifier)
+            argument: (identifier))
+          value: (application
+            function: (identifier)
+            argument: (char))
+          else: (else_alternative
+            body: (return)))
+        (let
+          pattern: (application
+            function: (identifier)
+            argument: (identifier))
+          value: (application
+            function: (identifier)
+            argument: (char))
+          else: (else_alternative
+            body: (return)))
+        (let
+          pattern: (application
+            function: (identifier)
+            argument: (identifier))
+          value: (application
+            function: (identifier)
+            argument: (char))
+          else: (else_alternative
+            body: (return)))
+        (let
+          pattern: (application
+            function: (identifier)
+            argument: (identifier))
+          value: (application
+            function: (identifier)
+            argument: (char
+              (escape_sequence)))
+          else: (else_alternative
+            body: (return)))
+        (let
+          pattern: (application
+            function: (identifier)
+            argument: (identifier))
+          value: (application
+            function: (identifier)
+            argument: (raw_string)
+            argument: (raw_string))
+          else: (else_alternative
+            body: (return)))
+        (identifier)))))

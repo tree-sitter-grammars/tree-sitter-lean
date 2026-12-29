@@ -412,3 +412,76 @@ theorem b : q := rfl
       name: (identifier)
       type: (identifier)
       body: (identifier))))
+
+====================
+Missing type at the start of a block
+====================
+
+theorem a : b := by
+  have h :
+
+theorem c : d := by
+  have :
+
+def e := do
+  let x :
+
+def f := y
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (have
+          name: (identifier)))))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (have))))
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (let
+          name: (identifier)))))
+  (declaration
+    (def
+      name: (identifier)
+      body: (identifier))))
+
+====================
+`calc` without steps
+====================
+
+theorem a : b := by
+  calc
+
+theorem c : d := by
+  · calc
+  · simp
+
+---
+
+(module
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (calc))))
+  (declaration
+    (theorem
+      name: (identifier)
+      type: (identifier)
+      body: (by
+        (tactic_block
+          (calc))
+        (tactic_block
+          (tactic
+            name: (identifier)))))))
