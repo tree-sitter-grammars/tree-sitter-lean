@@ -135,9 +135,6 @@ without a JavaScript runtime.
 `grammar.json` and `node-types.json` are in the repository. CI checks them
 against the output of the latest release of the tree-sitter CLI.
 
-`prek` (drop-in for pre-commit) is configured via
-`.pre-commit-config.yaml`.
-
 ## License
 
 MIT — see [LICENSE](LICENSE).
