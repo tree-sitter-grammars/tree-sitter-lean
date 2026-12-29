@@ -3,21 +3,19 @@ name: Create release
 on:
   push:
     tags: ["*"]
-
-permissions: {}
+  workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  group: ${{github.workflow}}-${{github.ref}}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
 
 jobs:
-
   release:
-    name: Create a GitHub release
-    permissions:
-      contents: write      # Create the release.
-      id-token: write      # Sign the attestations.
-      attestations: write  # Upload the attestations.
-    uses: tree-sitter/workflows/.github/workflows/release.yml@ae8b0ffd17af9af54cbdbc38c6950822e6bb350d # main
+    uses: tree-sitter/workflows/.github/workflows/release.yml@main
     with:
-      generate: true  # `parser.c` is only in the release, not in the repository.
+      generate: true

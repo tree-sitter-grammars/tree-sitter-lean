@@ -1,40 +1,38 @@
-name: Fuzz
+name: Fuzz parser
 
 on:
   push:
-    branches-ignore:
-      - "wip*"
+    branches: [main]
     paths:
+      - grammar.js
       - src/scanner.c
+      - src/*.h
       - .github/workflows/fuzz.yml
   pull_request:
     paths:
+      - grammar.js
       - src/scanner.c
+      - src/*.h
       - .github/workflows/fuzz.yml
   workflow_dispatch:
 
-permissions: {}
-
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{github.workflow}}-${{github.ref}}
+  cancel-in-progress: true
 
 jobs:
-
   fuzz:
-    name: Fuzz the scanner
+    name: Parser fuzzing
     runs-on: ubuntu-latest
-    permissions:
-      contents: read  # Check out the repository.
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - name: Set up repository
+        uses: actions/checkout@v7
+
       - name: Set up tree-sitter
-        uses: tree-sitter/setup-action/cli@faab9a23fa6195da0f1cf868219cc1e89f238d3d # v2
-      - name: Generate the parser
+        uses: tree-sitter/setup-action/cli@v2
+
+      - name: Generate parser
         run: tree-sitter generate
-      - name: Run the fuzzer
-        uses: tree-sitter/fuzz-action@2a1e132979dc646ca4ff86df13e96ff91fc9338b # v4
+
+      - name: Run fuzzer
+        uses: tree-sitter/fuzz-action@v4

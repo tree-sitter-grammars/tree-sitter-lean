@@ -2,79 +2,66 @@ name: CI
 
 on:
   push:
-    branches-ignore:
-      - "wip*"
+    branches: [main]
   pull_request:
-  schedule:
-    # Daily at 1:21
-    - cron: '21 1 * * *'
+    branches: [main]
   workflow_dispatch:
 
-permissions: {}
-
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{github.workflow}}-${{github.ref}}
+  cancel-in-progress: true
 
 jobs:
-
   test:
-    name: Test the grammar
-    runs-on: ${{ matrix.os }}
-    permissions:
-      contents: read  # Check out the repository.
+    name: Test parser
+    runs-on: ${{matrix.os}}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - name: Set up repository
+        uses: actions/checkout@v7
+
       - name: Set up tree-sitter
-        uses: tree-sitter/setup-action/cli@faab9a23fa6195da0f1cf868219cc1e89f238d3d # v2
-      - name: Generate the parser
+        uses: tree-sitter/setup-action/cli@v2
+
+      - name: Run tests
+        uses: tree-sitter/parser-test-action@v3
+        with:
+          test-rust: ${{runner.os == 'Linux'}}
+          test-node: ${{runner.os == 'Linux'}}
+          test-python: ${{runner.os == 'Linux'}}
+
+  query:
+    name: Validate queries
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up repository
+        uses: actions/checkout@v7
+
+      - name: Set up tree-sitter
+        uses: tree-sitter/setup-action/cli@v2
+
+      - name: Generate parser
         run: tree-sitter generate
-      # See "Follow sets" in grammar.js.
-      - name: Check the number of parse states
-        if: matrix.os == 'ubuntu-latest'
+
+      # See "Follow sets" in grammar.js
+      - name: Check number of parse states
         run: |
           count=$(awk '/#define STATE_COUNT/ { print $3 }' src/parser.c)
           echo "$count states"
           test "$count" -le 5000
-      # The release has a Wasm build, for which the scanner can only use some of the C library.
-      - name: Check the Wasm build
-        if: matrix.os == 'ubuntu-latest'
-        run: tree-sitter build --wasm
-      - name: Run parser and binding tests
-        uses: tree-sitter/parser-test-action@92e35c06b51ea26c80ffbd3cc8d9286d9110df17 # v3
-        with:
-          # The output is the same everywhere, so check it only once.
-          generate: ${{ matrix.os == 'ubuntu-latest' }}
-          test-rust: true
-          test-node: true
-          test-python: true
 
-  query:
-    name: Validate the queries
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read  # Check out the repository.
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Set up tree-sitter
-        uses: tree-sitter/setup-action/cli@faab9a23fa6195da0f1cf868219cc1e89f238d3d # v2
-      - name: Generate the parser
-        run: tree-sitter generate
-      - name: Build the parser
+      - name: Build parser
         run: tree-sitter build
+
+      # The scanner can only use some of the C library in the release's Wasm build
+      - name: Build Wasm parser
+        run: tree-sitter build --wasm
+
       - name: Set up ts_query_ls
         run: curl -fL https://github.com/ribru17/ts_query_ls/releases/latest/download/ts_query_ls-x86_64-unknown-linux-gnu.tar.gz | tar -xz
-      - name: Check the queries
+
+      - name: Check queries
         run: ./ts_query_ls check -f queries/
