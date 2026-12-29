@@ -126,11 +126,14 @@ tree-sitter generate
 tree-sitter test
 ```
 
-CI checks the generated files against the output of the [nightly
-tree-sitter CLI][nightly], so use that one to generate them. It is also
-about twice as fast at it as version 0.27.3.
+The generated `parser.c` is large and changes completely with every update,
+so it is not in the repository, only in the release archives. Run
+`tree-sitter generate` before building the parser or one of the bindings
+from a checkout; `tree-sitter generate src/grammar.json` does the same
+without a JavaScript runtime.
 
-[nightly]: https://github.com/tree-sitter/tree-sitter/releases/tag/nightly
+`grammar.json` and `node-types.json` are in the repository. CI checks them
+against the output of the latest release of the tree-sitter CLI.
 
 `prek` (drop-in for pre-commit) is configured via
 `.pre-commit-config.yaml`.

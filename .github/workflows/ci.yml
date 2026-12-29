@@ -35,9 +35,8 @@ jobs:
           persist-credentials: false
       - name: Set up tree-sitter
         uses: tree-sitter/setup-action/cli@faab9a23fa6195da0f1cf868219cc1e89f238d3d # v2
-        with:
-          # Until the faster `tree-sitter generate` is in a release.
-          tree-sitter-ref: nightly
+      - name: Generate the parser
+        run: tree-sitter generate
       # See "Follow sets" in grammar.js.
       - name: Check the number of parse states
         if: matrix.os == 'ubuntu-latest'
@@ -71,8 +70,8 @@ jobs:
           persist-credentials: false
       - name: Set up tree-sitter
         uses: tree-sitter/setup-action/cli@faab9a23fa6195da0f1cf868219cc1e89f238d3d # v2
-        with:
-          tree-sitter-ref: nightly
+      - name: Generate the parser
+        run: tree-sitter generate
       - name: Build the parser
         run: tree-sitter build
       - name: Set up ts_query_ls
