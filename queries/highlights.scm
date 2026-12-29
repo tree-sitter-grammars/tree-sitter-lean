@@ -7,6 +7,7 @@
 [
   (hole)
   (synthetic_hole)
+  "_"
 ] @character.special
 
 (synthetic_hole
@@ -51,9 +52,6 @@
 ; Functions
 (application
   function: (identifier) @function.call)
-
-(pipe_projection
-  field: (identifier) @function.call)
 
 (tactic
   name: (identifier) @function.call)
@@ -292,6 +290,13 @@
     field: (identifier) @variable.member)
 ]
 
+(application
+  function: (projection
+    field: (identifier) @function.method.call))
+
+(pipe_projection
+  field: (identifier) @function.method.call)
+
 ; Parameters
 (binders
   (identifier) @variable.parameter)
@@ -486,6 +491,7 @@
   "inductive"
   "coinductive"
   "class"
+  "module"
   "namespace"
 ] @keyword.type
 
@@ -496,13 +502,15 @@
     "for"
   ] @keyword)
 
+(custom_command
+  "for" @keyword)
+
 [
   "import"
   "open"
   "export"
   "hiding"
   "renaming"
-  "module"
   "prelude"
   "all"
 ] @keyword.import
@@ -668,6 +676,10 @@
   "⌝"
   "‖"
 ] @punctuation.bracket
+
+; `xs[i]'h`
+(index
+  "'" @punctuation.bracket)
 
 (tactic_block
   [
