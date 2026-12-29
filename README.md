@@ -104,7 +104,7 @@ are inlined.
 The grammar also keeps the vocabulary of tactics generic to avoid more
 states.
 
-## Layout
+## Files
 
 ```
 grammar.js               — grammar definition
@@ -128,7 +128,7 @@ tree-sitter test
 
 CI checks the generated files against the output of the [nightly
 tree-sitter CLI][nightly], so use that one to generate them. It is also
-about ten times faster at it than version 0.27.3.
+about twice as fast at it as version 0.27.3.
 
 [nightly]: https://github.com/tree-sitter/tree-sitter/releases/tag/nightly
 

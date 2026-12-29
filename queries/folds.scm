@@ -40,5 +40,3 @@
 ] @fold
 
 (import)+ @fold
-
-(line_comment)+ @fold
