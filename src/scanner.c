@@ -93,6 +93,8 @@ struct Scanner {
   Array(uint16_t) open;
   /* The value of `line_end` at the last NEWLINE, so that this item isn't abandoned before it has begun. */
   uint16_t item;
+  /* The column after the last block comment if that began in column 0, or 0: a command can follow on the same line. */
+  uint16_t comment;
 };
 #define RETRIED UINT16_MAX /* in `item`, see `scan_recovery` */
 #define NO_RECOVERY (UINT16_MAX - 1) /* in `item`: inside a string or a quotation, where a line break does not mean anything */
@@ -184,8 +186,10 @@ static bool scan_block_comment_body(TSLexer *lexer) {
 }
 
 /* Read a comment after its `/-`; the next character tells which kind it is. */
-static bool scan_comment(TSLexer *lexer, const bool *valid_symbols) {
+static bool scan_comment(struct Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
   int kind;
+  const uint32_t column = lexer->get_column(lexer);
+  const bool in_column_0 = column == 2 || (scanner->comment && column == scanner->comment + 3u); /* `/- … -/ /- … -/` */
   if (lexer->lookahead == '-' && valid_symbols[DOC_COMMENT]) {
     advance(lexer);
     kind = DOC_COMMENT;
@@ -200,6 +204,7 @@ static bool scan_comment(TSLexer *lexer, const bool *valid_symbols) {
 
   if (!scan_block_comment_body(lexer)) return false;
   lexer->mark_end(lexer); /* the layout scan has already called it */
+  scanner->comment = in_column_0 ? (uint16_t)lexer->get_column(lexer) : 0;
   lexer->result_symbol = kind;
   return true;
 }
@@ -226,7 +231,7 @@ static bool scan_comment_line(TSLexer *lexer) {
  * Recognize r"…", r#"…"#, r##"…"##, … with matching `#` counts. The
  * leading `r` is assumed already consumed by the dispatcher.
  */
-static bool scan_raw_string_after_r(TSLexer *lexer) {
+static bool skip_raw_string(TSLexer *lexer) {
   unsigned hashes = 0;
   while (lexer->lookahead == '#') {
     advance(lexer);
@@ -244,20 +249,23 @@ static bool scan_raw_string_after_r(TSLexer *lexer) {
         advance(lexer);
         seen++;
       }
-      if (seen == hashes) {
-        lexer->mark_end(lexer);
-        lexer->result_symbol = RAW_STRING_LITERAL;
-        return true;
-      }
+      if (seen == hashes) return true;
     } else {
       advance(lexer);
     }
   }
 }
 
+static bool scan_raw_string_after_r(TSLexer *lexer) {
+  if (!skip_raw_string(lexer)) return false;
+  lexer->mark_end(lexer);
+  lexer->result_symbol = RAW_STRING_LITERAL;
+  return true;
+}
+
 /* Read an identifier component, as far as it fits. Returns whether it is plain ASCII. */
-static bool scan_word(TSLexer *lexer, char word[32]) {
-  unsigned n = 0;
+static bool scan_long_word(TSLexer *lexer, char word[32], uint32_t *length) {
+  uint32_t n = 0;
   bool ascii = true;
   while (is_id_rest(lexer->lookahead)) {
     if (n < 31) word[n] = lexer->lookahead < 0x80 ? (char)lexer->lookahead : '?';
@@ -266,7 +274,13 @@ static bool scan_word(TSLexer *lexer, char word[32]) {
     advance(lexer);
   }
   word[n < 31 ? n : 31] = 0;
+  *length = n;
   return ascii;
+}
+
+static bool scan_word(TSLexer *lexer, char word[32]) {
+  uint32_t length;
+  return scan_long_word(lexer, word, &length);
 }
 
 /* ---------- commands ----------------------------------------------------- */
@@ -310,7 +324,7 @@ static bool is_term_tactic(const char *w) {
 /* Those that can have several arguments, separated by commas */
 static bool is_list_tactic(const char *w) {
   static const char *const words[] = {
-    "exacts", "exists", "existsi", "generalize", "induction", "use", "use!", NULL};
+    "exacts", "exists", "existsi", "generalize", "induction", "nomatch", "use", "use!", NULL};
   return is_one_of(w, words);
 }
 
@@ -549,9 +563,24 @@ static int32_t look(TSLexer *lexer, char word[32]) {
   word[0] = 0;
   if (is_id_first(c)) {
     scan_word(lexer, word);
+    if (c == 'r' && !word[1] && (lexer->lookahead == '"' || lexer->lookahead == '#')) {
+      word[0] = 0;
+      skip_raw_string(lexer);
+      return '"';
+    }
     return c;
   }
   advance(lexer);
+  /* `'('`, but not `xs[i]'(h)`; the first quote can be skipped in both. */
+  if (c == '\'' && !is_id_first(lexer->lookahead) && lexer->lookahead != ID_BEGIN_ESCAPE) {
+    c = lexer->lookahead;
+    advance(lexer);
+    if (c == '\\') {
+      advance(lexer);
+      for (int n = 0; n < 10 && is_id_rest(lexer->lookahead) && lexer->lookahead != '\''; n++) advance(lexer);
+    }
+    if (lexer->lookahead == '\'') { advance(lexer); return '\''; }
+  }
   if (c == ID_BEGIN_ESCAPE) {
     while (!lexer->eof(lexer) && lexer->lookahead != ID_END_ESCAPE && lexer->lookahead != '\n') advance(lexer);
     advance(lexer);
@@ -683,6 +712,34 @@ static bool has_comma(TSLexer *lexer) {
   return true;
 }
 
+/* After `cases` or `rcases`: is there a `,` before the `with`? */
+static bool has_targets(TSLexer *lexer) {
+  char word[32];
+  for (int n = 0, depth = 0; n < MAX_LOOKAHEAD && !lexer->eof(lexer); n++) {
+    const int32_t c = look(lexer, word);
+    if (is_opener(c)) depth++;
+    else if (closer_kind(c)) { if (depth-- == 0) return false; }
+    else if (depth > 0) continue;
+    else if (c == ',') return true;
+    else if (c == ';' || c == '\n' || !strcmp(word, "with")) return false;
+  }
+  return false;
+}
+
+/* After a `|`: is this an alternative like `x => y` on the same line? */
+static bool at_alternative(TSLexer *lexer) {
+  char word[32];
+  for (int n = 0, depth = 0; n < MAX_LOOKAHEAD && !lexer->eof(lexer); n++) {
+    const int32_t c = look(lexer, word);
+    if (is_opener(c)) depth++;
+    else if (closer_kind(c)) { if (depth-- == 0) return false; }
+    else if (depth > 0) continue;
+    else if (c == 0x21a6 || (c == '=' && lexer->lookahead == '>')) return true;
+    else if (c == ';' || c == '\n' || c == 0x3bb || (c == ':' && lexer->lookahead == '=') || is_term_word(word)) return false;
+  }
+  return false;
+}
+
 /* After a `{`: which kind of it is this? */
 static enum TokenType brace_kind(TSLexer *lexer, bool pattern) {
   char word[32];
@@ -812,13 +869,18 @@ static enum QuotationKind quotation_kind(TSLexer *lexer) {
     if (lexer->lookahead == '%') { advance(lexer); return lexer->lookahead == ' ' ? Q_TOKENS : Q_OTHER; }
   }
   if (!command) return Q_OTHER;
+  /* These aren't commands in the grammar, but `open x in y` and `set_option x y in z` are terms. */
+  const bool option = !strcmp(word, "set_option"), prefix = option || !strcmp(word, "open");
+  while (option && lexer->lookahead == ' ') advance(lexer);
+  if (option && lexer->lookahead == '$') return Q_TOKENS;
   for (int n = 0, depth = 0; n < MAX_LOOKAHEAD && !lexer->eof(lexer); n++) {
     int32_t c = look(lexer, word);
+    if (prefix && depth == 0 && !strcmp(word, "in")) return Q_OTHER;
     if (c == '$' && lexer->lookahead == '[' && depth == 0) return Q_TOKENS;
     if (is_opener(c)) depth++;
     else if (closer_kind(c) && depth-- == 0) break;
   }
-  return Q_COMMANDS;
+  return prefix ? Q_TOKENS : Q_COMMANDS;
 }
 
 /*
@@ -831,13 +893,14 @@ static uint16_t line_end(TSLexer *lexer) {
   return lexer->lookahead == '\n' || lexer->lookahead == '\r' ? (uint16_t)lexer->get_column(lexer) + 1 : 0;
 }
 
-static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, const bool *valid) {
+/* `closing` are the valid tokens without those that `scan` hides, for what a command or the end of the file ends. */
+static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, const bool *valid, const bool *closing) {
 #define EMIT(token) do { lexer->result_symbol = (token); return LAYOUT_TOKEN; } while (0)
   /* The parser needs an error to insert the missing bracket, and the token that comes after it. */
   static const bool after_unclosed[ERROR_SENTINEL + 1] = {
     [CLOSE] = true, [DEDENT] = true, [COMMAND_START] = true, [END_OF_FILE] = true};
   const bool unclosed = valid[MISSING_CLOSE];
-  if (unclosed) valid = after_unclosed;
+  if (unclosed) valid = closing = after_unclosed;
   lexer->mark_end(lexer);
   const uint16_t item = valid[NEWLINE] ? line_end(lexer) : 0;
   /* Back at a command after an error: forget what the broken one has left open. */
@@ -874,6 +937,8 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
     EMIT(IF_LET_START);
   }
 
+  /* `/- … -/ def f := x` */
+  const bool commented = scanner->comment && scanner->comment == (uint16_t)lexer->get_column(lexer);
   uint32_t indent = 0;
   bool newline = false, comment = false, minus = false, space = false;
   unsigned comments = 0;
@@ -927,7 +992,7 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
   } while (0)
 /* End the innermost block or bracket, or give up what the parser is reading if it can't end here. */
 #define CLOSE_ONE() do { \
-    if (block ? valid[DEDENT] : valid[CLOSE]) { POP(); EMIT(block ? DEDENT : UNCLOSED); } \
+    if (block ? closing[DEDENT] : closing[CLOSE]) { POP(); EMIT(block ? DEDENT : UNCLOSED); } \
     if (abandon(scanner, 0)) EMIT(ABANDONED_ITEM); \
     scanner->open.size = 1; \
     EMIT(ABANDONED_COMMAND); \
@@ -955,10 +1020,11 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
     if (valid[END_OF_FILE] || !valid[COMMAND_START]) EMIT(END_OF_FILE);
   }
   bool word_read = false, ascii = true;
+  uint32_t word_length = 0; /* `word` only has the first 31 characters */
 #define READ_WORD() do { \
     if (word_read) break; \
     word_read = true; \
-    ascii = scan_word(lexer, word); \
+    ascii = scan_long_word(lexer, word, &word_length); \
     const bool raw = word[0] == 'r' && !word[1] && (lexer->lookahead == '"' || lexer->lookahead == '#'); \
     none = comment || (ascii && !raw && lexer->lookahead == '"') ? LAYOUT_STOP \
       : raw ? LAYOUT_RAW_STRING : ascii ? LAYOUT_WORD : LAYOUT_UNICODE_WORD; \
@@ -975,7 +1041,14 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
   /* The commands in a quotation can be indented. */
   const bool in_quotation = entry == bracket(K_QUOTATION) && newline && valid[COMMAND_START];
   const bool in_column_0 = in_quotation || (newline && indent == 0 && !(valid[DEDENT] && block && top > 0 && !(entry & COMMA_FLAG)));
-  if (!eof && !minus && in_code && (in_column_0 || at_top)) {
+  const bool after_comment = commented && !newline && !nested && closing[COMMAND_START];
+  /* `def f :=⏎let x := y⏎x` */
+  bool needs_body = false;
+  for (uint32_t i = inner + 1; i < scanner->open.size; i++) {
+    const uint16_t e = *array_get(&scanner->open, i);
+    needs_body |= is_let(e) && !is_done(e) && column_of(e) == 0;
+  }
+  if (!eof && !minus && in_code && (in_column_0 || at_top || after_comment)) {
     const bool only_command = !nested && valid[COMMAND_START] && !valid[CLOSE] && !valid[SCANNED_IDENT] && !valid[INDENT] && !valid[BLOCK_START];
     /* Looking up the column is slow, so only do it at the start of a file, where there is no line break. */
     const bool line_start = newline || (only_command && lexer->get_column(lexer) == 0);
@@ -984,7 +1057,7 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
       if (valid[COMMAND_EXPECTED] && !valid[COMMAND_START]) return none;
       advance(lexer);
       command = c == '@' ? lexer->lookahead == '[' : lexer->lookahead >= 'a' && lexer->lookahead <= 'z';
-      if (command && c == '#' && !(newline && indent == 0) && !(only_command && line_start)) command = false; /* `#s` is also a prefix operator */
+      if (command && c == '#' && !(newline && indent == 0) && !after_comment && !(only_command && line_start)) command = false; /* `#s` is also a prefix operator */
       if (!command) return LAYOUT_STOP;
     } else if (c >= 'a' && c <= 'z') {
       READ_WORD();
@@ -992,7 +1065,7 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
         /* Most commands that are defined in Lean contain a `_`. */
         || (newline && valid[COMMAND_START] && !valid[INDENT] && !(in_quotation && valid[BLOCK_START]) && (!block || top > 0) && !is_continuation_word(word)
           /* No command goes on in column 0 with another word. */
-          && (has_underscore(word) || (!nested && newline && indent == 0 && valid[SCANNED_IDENT] && !valid[BLOCK_START] && !valid[ITEMS_START] && !is_term_word(word)))));
+          && (has_underscore(word) || (!nested && newline && indent == 0 && valid[SCANNED_IDENT] && !valid[BLOCK_START] && !valid[ITEMS_START] && !is_term_word(word) && !needs_body))));
       /* `public meta import` belongs to the header of the file, and `deriving` usually to the declaration. */
       while (!strcmp(word, "public") || !strcmp(word, "meta") || !strcmp(word, "deriving")) {
         bool deriving = word[0] == 'd';
@@ -1020,6 +1093,7 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
       if (valid[COMMAND_EXPECTED] && !valid[COMMAND_START]) return LAYOUT_STOP;
       scanner->open.size = 1;
       scanner->item = 0;
+      scanner->comment = 0;
       EMIT(COMMAND_START);
     }
     /* An unknown command: the parser recovers after this token. */
@@ -1048,7 +1122,7 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
     static const int32_t after[] = {',', ':', '=', 0x21a6, '<', '>', 0x2208, 0x2209, 0x2264, 0x2265, 0x2260, 0x2286, 0x2282, 0x2287, 0x2283, 0x2202};
     bool at_end = false;
     for (unsigned i = 0; i < sizeof after / sizeof *after; i++) at_end |= c == after[i];
-    if (c == 'i') { READ_WORD(); at_end = !strcmp(word, "in"); }
+    if (c == 'i' || c == 'w') { READ_WORD(); at_end = !strcmp(word, "in") || !strcmp(word, "with"); }
     if (at_end) { scanner->open.size--; EMIT(BINDERS_END); }
   }
   /* Is the next `:=`, `|`, or `where` the start of the value of a declaration? */
@@ -1118,9 +1192,9 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
         push_mark(scanner, column, ALTERNATIVES_FLAG);
         EMIT(ALTERNATIVES_START);
       }
-      if (bar && valid[VALUE_START]) {
+      if (bar && valid[VALUE_START] && !valid[TERM_EXPECTED]) {
         /* `let f : a → b | x => y` */
-        const uint32_t i = at_value ? find_mark(scanner, K_SIGNATURE) : newline && *array_back(&scanner->open) == bracket(K_NAME) ? scanner->open.size - 1
+        const uint32_t i = at_value ? find_mark(scanner, K_SIGNATURE) : *array_back(&scanner->open) == bracket(K_NAME) && (newline || at_alternative(lexer)) ? scanner->open.size - 1
           : fields && inner == scanner->open.size - 1 ? scanner->open.size : 0;
         if (i) { scanner->open.size = i; EMIT(VALUE_START); }
       }
@@ -1165,11 +1239,11 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
         }
       }
     }
-    /* `match f fun x =>⏎  y with` */
+    /* `match f fun x =>⏎  y with`, `set x :=⏎  y with h` */
     if (c == 'w' && block && valid[DEDENT]) {
       const uint32_t i = find_mark(scanner, K_HEAD);
       READ_WORD();
-      if (!strcmp(word, "with") && i > 0 && i < inner) { POP(); EMIT(DEDENT); }
+      if (!strcmp(word, "with") && ((i > 0 && i < inner) || ((entry & TERM_FLAG) && !in_head))) { POP(); EMIT(DEDENT); }
     }
     /* `if x ← do f then` */
     if (c == 't' && block && valid[DEDENT]) {
@@ -1208,7 +1282,15 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
       if (lexer->lookahead != '.') {
         if (is_term_tactic(word)) {
           if (!comment && is_list_tactic(word)) array_push(&scanner->open, bracket(word[0] == 'g' || word[0] == 'i' ? K_LIST : K_TERMS));
-          else if (!comment && is_name_tactic(word)) array_push(&scanner->open, bracket(K_NAME));
+          else if (!comment && is_name_tactic(word)) {
+            const bool induction = !strcmp(word, "cases"), targets = induction || !strcmp(word, "cases'") || !strcmp(word, "rcases") || !strcmp(word, "induction'");
+            if (targets) {
+              lexer->mark_end(lexer);
+              array_push(&scanner->open, bracket(has_targets(lexer) ? K_LIST : K_NAME));
+              EMIT(induction ? INDUCTION_TACTIC : TERM_TACTIC);
+            }
+            array_push(&scanner->open, bracket(K_NAME));
+          }
           EMIT_WORD(!strcmp(word, "cases") || !strcmp(word, "induction") || !strcmp(word, "fun_cases") || !strcmp(word, "fun_induction")
             ? INDUCTION_TACTIC : TERM_TACTIC);
         }
@@ -1258,16 +1340,15 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
   }
 
 /* The column of the next token, which might be a word that has been read already */
-#define COLUMN() (newline || minus ? indent : lexer->get_column(lexer) - (word_read ? (uint32_t)strlen(word) : 0))
+#define COLUMN() (newline || minus ? indent : lexer->get_column(lexer) - word_length)
   if (valid[FIELDS_START]) {
     push_block(scanner, COLUMN(), COMMA_FLAG | (newline ? 0 : INLINE_FLAG));
     EMIT(FIELDS_START);
   }
   if (valid[CALC_START] && !eof && c != '/') {
-    if (!newline) push_block(scanner, base + 1, INLINE_FLAG | CALC_FLAG);
-    else if (indent > base || (indent == base && line > 0)) push_block(scanner, indent, CALC_FLAG);
-    else return none;
-    EMIT(CALC_START);
+    if (!newline) { push_block(scanner, base + 1, INLINE_FLAG | CALC_FLAG); EMIT(CALC_START); }
+    if (newline && (indent > base || (indent == base && line > 0 && c != 0xb7))) { push_block(scanner, indent, CALC_FLAG); EMIT(CALC_START); }
+    /* Otherwise there are no steps yet, and the line is an item or the end of an enclosing block. */
   }
   /* What a block starts with can only be told after the comments. */
   if (valid[BLOCK_NUMBER] && is_digit_ascii(c)) return none;
@@ -1437,8 +1518,12 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
       READ_WORD();
       if (!strcmp(word, "where")) { POP(); EMIT(DEDENT); }
     }
-    /* `let x :=⏎    a;` */
-    if (c == ';' && block && (entry & TERM_FLAG) && valid[DEDENT] && !in_let && enclosing_let(scanner, inner)) { POP(); EMIT(DEDENT); }
+    /* `let x :=⏎    a;` in a term, a tactic block, or a `do`, and `obtain x :=⏎    a, b` */
+    if ((c == ';' || (c == ',' && inner == scanner->open.size - 1)) && block && (entry & TERM_FLAG) && valid[DEDENT] && !in_let) {
+      uint32_t i = inner - 1;
+      while (i > 0 && (is_mark(*array_get(&scanner->open, i)) || (*array_get(&scanner->open, i) & TERM_FLAG))) i--;
+      if (c == ';' ? i > 0 || enclosing_let(scanner, inner) : i > 0 && is_block(*array_get(&scanner->open, i))) { POP(); EMIT(DEDENT); }
+    }
     goto opening;
   }
   if (valid[ITEMS_START] && !valid[INDENT] && indent == 0 && newline && line == 0 && (c == '(' || is_id_first(c))) {
@@ -1452,7 +1537,13 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
     return LAYOUT_STOP;
   }
   if ((valid[INDENT] || valid[ITEMS_START]) && indent > base && c != '|') {
-    push_block(scanner, indent, valid[INDENT] ? TERM_FLAG : ITEMS_FLAG);
+    bool items = !valid[INDENT];
+    /* The value of a `←` can go on in its column, unless it is a list: `let x ←⏎  let some y := z | w⏎  y` */
+    if (items && valid[LNORM]) {
+      if (c == 'l') READ_WORD();
+      items = !strcmp(word, "let");
+    }
+    push_block(scanner, indent, items ? ITEMS_FLAG : TERM_FLAG);
     EMIT(valid[INDENT] ? INDENT : ITEMS_START);
   }
   const bool first_step = (entry & CALC_FLAG) && (entry & INLINE_FLAG);
@@ -1528,6 +1619,20 @@ static enum LayoutResult scan_layout(struct Scanner *scanner, TSLexer *lexer, co
       if (c >= 'a' && c <= 'z') READ_WORD();
       if (!is_continuation_word(word)) { POP(); EMIT(DEDENT); }
       return none;
+    }
+  }
+  /* `let x ←⏎    y⏎    let z := w` */
+  if (block && (entry & TERM_FLAG) && inner == scanner->open.size - 1 && indent == top && (c == 'l' || c == 'i' || c == 'h' || c == 'r')) {
+    READ_WORD();
+    uint32_t i = inner - 1;
+    while (i > 0 && !is_block(*array_get(&scanner->open, i))) i--;
+    const uint16_t e = *array_get(&scanner->open, i);
+    const bool item = i > 0 && !(e & FIELDS_FLAGS) && (!strcmp(word, "let") || !strcmp(word, "if") || !strcmp(word, "have") || !strcmp(word, "return"));
+    /* `let x ←⏎    f fun a =>⏎    g⏎    let y := z` */
+    if (item && (e & TERM_FLAG) && column_of(e) == top && valid[DEDENT]) { POP(); EMIT(DEDENT); }
+    if (item && !(e & TERM_FLAG) && valid[NEWLINE]) {
+      *array_get(&scanner->open, inner) = (entry & ~TERM_FLAG) | ITEMS_FLAG;
+      NEXT_ITEM();
     }
   }
   /* `deriving` after the fields of `structure A where⏎  mk ::⏎    x : Nat` */
@@ -1869,18 +1974,19 @@ static bool scan(struct Scanner *scanner, TSLexer *lexer,
    * returns those before the next command and at the end of the file even if they aren't valid.)
    */
   bool valid[ERROR_SENTINEL + 1];
+  const bool *closing = valid_symbols;
   if (valid_symbols[TERM_EXPECTED]) {
     static const uint8_t ends[] = {CLOSE, UNCLOSED, BINDERS_END, INTERPOLATION_QUOTE, NEG_SUCC_CLOSE, NEWLINE, DEDENT, ALTERNATIVES_END,
-      VALUE_START, COMMAND_START, END_OF_FILE, ELSE, ELSE_IF, LOOP_DO, ELSE_BAR, SPECIFICATION_NAME, GIVEN};
+      COMMAND_START, END_OF_FILE, ELSE, ELSE_IF, LOOP_DO, ELSE_BAR, SPECIFICATION_NAME, GIVEN};
     memcpy(valid, valid_symbols, sizeof valid);
     for (unsigned i = 0; i < sizeof ends; i++) valid[ends[i]] = false;
     valid_symbols = valid;
   }
 
-  enum LayoutResult r = scan_layout(scanner, lexer, valid_symbols);
+  enum LayoutResult r = scan_layout(scanner, lexer, valid_symbols, closing);
   if (r == LAYOUT_TOKEN) return true;
   if (r == LAYOUT_STOP) return false;
-  if (r == LAYOUT_COMMENT) return scan_comment(lexer, valid_symbols);
+  if (r == LAYOUT_COMMENT) return scan_comment(scanner, lexer, valid_symbols);
   if (r == LAYOUT_RAW_STRING) return valid_symbols[RAW_STRING_LITERAL] && scan_raw_string_after_r(lexer);
   if (r == LAYOUT_WORD || r == LAYOUT_UNICODE_WORD) {
     return valid_symbols[SCANNED_IDENT] && scan_identifier_continue(lexer, r == LAYOUT_UNICODE_WORD);
@@ -1902,7 +2008,7 @@ static bool scan(struct Scanner *scanner, TSLexer *lexer,
     advance(lexer);
     if (lexer->lookahead != '-') return false;
     advance(lexer);
-    return scan_comment(lexer, valid_symbols);
+    return scan_comment(scanner, lexer, valid_symbols);
   }
 
   if (lexer->lookahead == '$' && valid_symbols[NAME_ANTIQUOT]) {
@@ -1957,8 +2063,9 @@ void tree_sitter_lean_external_scanner_destroy(void *payload) {
 
 unsigned tree_sitter_lean_external_scanner_serialize(void *payload, char *buffer) {
   struct Scanner *s = payload;
-  unsigned offset = sizeof s->item;
-  memcpy(buffer, &s->item, sizeof s->item);
+  const uint16_t head[] = {s->item, s->comment};
+  unsigned offset = sizeof head;
+  memcpy(buffer, head, sizeof head);
   for (uint32_t i = 0;
        i < s->open.size && offset + sizeof(uint16_t) <= TREE_SITTER_SERIALIZATION_BUFFER_SIZE;
        i++) {
@@ -1974,9 +2081,11 @@ void tree_sitter_lean_external_scanner_deserialize(void *payload,
                                                    unsigned length) {
   struct Scanner *s = payload;
   array_clear(&s->open);
-  unsigned offset = sizeof s->item;
-  s->item = 0;
-  if (length >= offset) memcpy(&s->item, buffer, sizeof s->item);
+  uint16_t head[] = {0, 0};
+  unsigned offset = sizeof head;
+  if (length >= offset) memcpy(head, buffer, sizeof head);
+  s->item = head[0];
+  s->comment = head[1];
   while (offset + sizeof(uint16_t) <= length) {
     uint16_t v;
     memcpy(&v, buffer + offset, sizeof v);

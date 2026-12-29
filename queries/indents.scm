@@ -51,8 +51,6 @@
   (#set! scope "header"))
 
 [
-  (let
-    !body)
   (have
     !body)
   (show)
@@ -72,7 +70,6 @@
   (return)
   (alternative)
   (assignment)
-  (tactic)
   (set_builder)
   (explicit_binder)
   (implicit_binder)
@@ -98,6 +95,15 @@
   (where_declarations)
 ] @indent
 
+; (the definitions of a `let rec` have a scope of their own)
+((let
+  !body) @indent
+  (#not-lua-match? @indent "^let +rec%s"))
+
+; the tactics after a `classical` are inside of it
+((tactic) @indent
+  (#not-lua-match? @indent "^classical *\n"))
+
 ; in terms, the lines after a `let` are inside of it
 ([
   (let
@@ -118,16 +124,14 @@
 ((specification) @indent
   (#has-parent? @indent for while repeat))
 
-[
+(tactic_list) @indent
+
+; (`def a := {` and `theorem a : p := calc` open only one scope)
+([
   (parenthesized)
   (anonymous_constructor)
   (list)
   (array)
-  (tactic_list)
-] @indent
-
-; (`def a := {` and `theorem a : p := calc` open only one scope)
-([
   (structure_instance)
   (calc)
 ] @indent
@@ -138,6 +142,18 @@
 
 ((calc) @indent
   (#lua-match? @indent "^calc +[^ \n]"))
+
+; (unless the value is on a line of its own)
+((_
+  body: [
+    (parenthesized)
+    (anonymous_constructor)
+    (list)
+    (array)
+    (structure_instance)
+  ] @indent) @_declaration
+  (#has-parent? @indent def theorem instance example local_definition)
+  (#lua-match? @_declaration "^[^=]*:= *\n"))
 
 ((fun) @indent
   (#not-has-parent? @indent
@@ -165,6 +181,8 @@
   (where_declarations)
   (termination_by)
   (decreasing_by)
+  (catch)
+  (finally)
   "else"
   "}"
   "]"

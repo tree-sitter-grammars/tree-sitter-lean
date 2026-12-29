@@ -1025,3 +1025,169 @@ Dependent arrow
           name: (identifier)
           type: (identifier))
         body: (identifier)))))
+
+====================
+Local functions with alternatives on the same line
+====================
+
+def f :=
+  let g | 0 => 1 | _ => 2
+  g 1
+
+def h := do
+  let g : A → B | 0 => 1 | _ => 2
+  g 1
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (let
+        name: (identifier)
+        (alternative
+          pattern: (number)
+          body: (number))
+        (alternative
+          pattern: (hole)
+          body: (number))
+        body: (application
+          function: (identifier)
+          argument: (number)))))
+  (declaration
+    (def
+      name: (identifier)
+      body: (do
+        (let
+          name: (identifier)
+          type: (binary_operation
+            left: (identifier)
+            right: (identifier))
+          (alternative
+            pattern: (number)
+            body: (number))
+          (alternative
+            pattern: (hole)
+            body: (number)))
+        (application
+          function: (identifier)
+          argument: (number))))))
+
+====================
+`nomatch` with several arguments
+====================
+
+def f := nomatch x, y
+
+def g := fun h => nomatch h
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (keyword_application
+        name: (identifier)
+        argument: (identifier)
+        argument: (identifier))))
+  (declaration
+    (def
+      name: (identifier)
+      body: (fun
+        binders: (binders
+          (identifier))
+        body: (keyword_application
+          name: (identifier)
+          argument: (identifier))))))
+
+====================
+`∑ i with p i`
+====================
+
+def f := ∑ i with p i, f i
+
+def g := ∑ i ∈ s with p i, f i
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (big_operator
+        operator: (operator)
+        binders: (binders
+          (identifier))
+        condition: (application
+          function: (identifier)
+          argument: (identifier))
+        body: (application
+          function: (identifier)
+          argument: (identifier)))))
+  (declaration
+    (def
+      name: (identifier)
+      body: (big_operator
+        operator: (operator)
+        binders: (binders
+          (identifier))
+        relation: (operator)
+        bound: (identifier)
+        condition: (application
+          function: (identifier)
+          argument: (identifier))
+        body: (application
+          function: (identifier)
+          argument: (identifier))))))
+
+====================
+Quotations of `open` and `set_option`
+====================
+
+def f := `(open $x)
+
+def g := `(open $x in $y)
+
+def h := `(set_option $x true)
+
+def i := `(set_option $x true in $y)
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (quotation
+        (identifier)
+        (antiquotation
+          name: (identifier)))))
+  (declaration
+    (def
+      name: (identifier)
+      body: (quotation
+        (open
+          (antiquotation)
+          body: (antiquotation
+            name: (identifier))))))
+  (declaration
+    (def
+      name: (identifier)
+      body: (quotation
+        (identifier)
+        (antiquotation
+          name: (identifier))
+        (identifier))))
+  (declaration
+    (def
+      name: (identifier)
+      body: (quotation
+        (identifier)
+        (antiquotation
+          name: (identifier))
+        (identifier)
+        (identifier)
+        (antiquotation
+          name: (identifier))))))

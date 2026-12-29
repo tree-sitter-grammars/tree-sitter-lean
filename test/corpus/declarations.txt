@@ -889,3 +889,28 @@ cbv_simproc cbv_eval foo (f _) := g
         (identifier)
         (hole))
       (identifier))))
+
+====================
+Missing type
+====================
+
+def a : := b
+
+def c := foo where
+  d : := e
+
+---
+
+(module
+  (declaration
+    (def
+      name: (identifier)
+      body: (identifier)))
+  (declaration
+    (def
+      name: (identifier)
+      body: (identifier)
+      (where_declarations
+        (local_definition
+          name: (identifier)
+          body: (identifier))))))

@@ -604,3 +604,100 @@ def f : (norm : Nat) → Nat := norm (disch, x)
         (tuple
           (identifier)
           (identifier))))))
+
+====================
+Several targets of `cases` and `rcases`
+====================
+
+example : a := by
+  · rcases a, b with ⟨c, d⟩
+    simp
+  · nomatch a, b
+
+example : a := by cases a, b with | c => simp
+
+example : a := ⟨by rcases h with b | c, d⟩
+
+---
+
+(module
+  (declaration
+    (example
+      type: (identifier)
+      body: (by
+        (tactic_block
+          (tactic
+            name: (identifier)
+            argument: (identifier)
+            argument: (identifier)
+            (with_clause
+              (tuple_pattern
+                (identifier)
+                (identifier))))
+          (tactic
+            name: (identifier)))
+        (tactic_block
+          (tactic
+            name: (identifier)
+            argument: (identifier)
+            argument: (identifier))))))
+  (declaration
+    (example
+      type: (identifier)
+      body: (by
+        (tactic
+          name: (identifier)
+          argument: (identifier)
+          argument: (identifier)
+          (with_clause
+            (alternative
+              pattern: (identifier)
+              body: (tactic
+                name: (identifier))))))))
+  (declaration
+    (example
+      type: (identifier)
+      body: (anonymous_constructor
+        (by
+          (tactic
+            name: (identifier)
+            argument: (identifier)
+            (with_clause
+              (or_pattern
+                (identifier)
+                (identifier)))))
+        (identifier)))))
+
+====================
+`rintro` with a type
+====================
+
+example : a := by
+  rintro x ⟨y, z⟩ : a ∧ b
+  ext x : 1
+  ext1 y
+
+---
+
+(module
+  (declaration
+    (example
+      type: (identifier)
+      body: (by
+        (tactic
+          name: (identifier)
+          (identifier)
+          (tuple_pattern
+            (identifier)
+            (identifier))
+          type: (binary_operation
+            left: (identifier)
+            operator: (operator)
+            right: (identifier)))
+        (tactic
+          name: (identifier)
+          (identifier)
+          (number))
+        (tactic
+          name: (identifier)
+          (identifier))))))

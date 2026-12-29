@@ -3441,3 +3441,43 @@ assert_not_exists Finset Multiset
       name: (identifier)
       argument: (identifier)
       argument: (identifier))))
+
+====================
+`notation3`
+====================
+
+notation3 "∀ᵐ "(...)" ∂"μ", "r:(scoped p => Filter p μ) => r
+
+notation3 "a" r:67:(scoped f => foo f) => r
+
+---
+
+(module
+  (declaration
+    (notation
+      item: (string)
+      item: (syntax_group)
+      item: (string)
+      item: (identifier)
+      item: (string)
+      item: (syntax_binding
+        name: (identifier)
+        syntax: (syntax_group
+          (identifier)
+          (identifier)
+          (identifier)
+          (identifier)
+          (identifier)))
+      body: (identifier)))
+  (declaration
+    (notation
+      item: (string)
+      item: (syntax_binding
+        name: (identifier)
+        syntax: (number)
+        syntax: (syntax_group
+          (identifier)
+          (identifier)
+          (identifier)
+          (identifier)))
+      body: (identifier))))
