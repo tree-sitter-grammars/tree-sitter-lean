@@ -79,6 +79,9 @@ $(SRC_DIR)/grammar.json: grammar.js
 $(PARSER): $(SRC_DIR)/grammar.json
 	$(TS) generate $^
 
+# The scanner includes the headers that are generated with the parser
+$(EXTRAS:.c=.o): $(PARSER)
+
 install: all
 	install -d '$(DESTDIR)$(DATADIR)'/tree-sitter/queries/lean '$(DESTDIR)$(INCLUDEDIR)'/tree_sitter '$(DESTDIR)$(PCLIBDIR)' '$(DESTDIR)$(LIBDIR)'
 	install -m644 bindings/c/tree_sitter/$(LANGUAGE_NAME).h '$(DESTDIR)$(INCLUDEDIR)'/tree_sitter/$(LANGUAGE_NAME).h
